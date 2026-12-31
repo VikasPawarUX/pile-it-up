@@ -1,0 +1,9 @@
+.DS_Store
+.claude/
+node_modules/
+__pycache__/
+.cache/
+.env*
+# backups and built versions stay on the computer
+old/
+poki/

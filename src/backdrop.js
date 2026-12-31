@@ -1,0 +1,22 @@
+// The wall: plain on purpose. Only a few faded marks at the sides, and nothing behind the pile, so that all colour on the screen belongs to the objects.
+// W and H are the size of the screen in the layout's own units (300 to its height, roughly), k is how many real pixels one of them has.
+// Every category has a wall of its own colour, all equally pale: the wall, its shaded parts, the joints between the blocks, and the chalk the level number is written with
+export const WALLS = [['#f7e2d2', '222,160,128', '190,122,94', '#a9583f'], ['#dfebf0', '134,182,204', '98,142,164', '#2f7296'], ['#e9eeda', '168,190,124', '132,146,92', '#5c7a2e'], ['#f8ebcb', '226,184,104', '188,142,72', '#b0700f'], ['#e6e0f2', '170,150,212', '130,112,172', '#6a4fa8']];
+// where the rocket and the tally marks are, as [left, right, top, bottom]: the height of the tower is not written over them
+export const drawings = (W, H) => { const room = (W - 210) / 2; if (room <= 40) return []; const e = Math.max(34, Math.min(room * 0.42, 70)), s = Math.min(1, room / 74), x = e + room * 0.42, t = W - e - room * 0.4; return [[x - 17 * s, x + 17 * s, H * 0.17 - 21 * s, H * 0.17 + 25 * s], [t - 3, t + 27, H * 0.2 - 1, H * 0.2 + 10]]; };
+export function wall(cv, W, H, k, tone = 0) {
+  const [base, shade, joint] = WALLS[tone];
+  let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, c = cv.getContext('2d'); cv.width = Math.ceil(W * k); cv.height = Math.ceil(H * k); c.setTransform(k, 0, 0, k, 0, 0); c.lineCap = c.lineJoin = 'round'; c.fillStyle = base; c.fillRect(0, 0, W, H);
+  // large painted blocks, barely there
+  const bw = 62, bh = 27, x0 = W / 2 - 40 * bw; for (let y = 0, r = 0; y < H; y += bh, r++) { for (let x = x0 + r % 2 * 31; x < W; x += bw) { const v = rnd(), a = rnd() * 0.04; if (x + bw < 0) continue; c.fillStyle = `rgba(${v > 0.5 ? '255,252,248' : shade},${a * 2})`; c.fillRect(x, y, bw, bh); c.fillStyle = `rgba(${joint},.09)`; c.fillRect(x, y, 0.5, bh); } c.fillStyle = `rgba(${joint},.13)`; c.fillRect(0, y, W, 0.5); c.fillStyle = 'rgba(255,253,250,.55)'; c.fillRect(0, y + 0.55, W, 0.45); }
+  const at = (x, y, a, s, f) => { c.save(); c.translate(x, y); c.rotate(a); c.scale(s, s); f(); c.restore(); }, line = (pts, ink, w = 1.1) => { c.strokeStyle = ink; c.lineWidth = w; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.stroke(); };
+  const paper = (w, h, ink) => { c.fillStyle = 'rgba(160,92,66,.13)'; c.fillRect(-w / 2 + 1, -h / 2 + 1.7, w, h); c.fillStyle = ink; c.fillRect(-w / 2, -h / 2, w, h); c.fillStyle = 'rgba(255,249,243,.92)'; for (const s of [-1, 1]) at(s * w / 2, -h / 2, s * 0.7, 1, () => c.fillRect(-6, -2, 12, 4)); };
+  const rocket = () => { const b = '#86c4dc', r = '#f59c8c'; line([[-6, 13], [-7, -4], [0, -19], [7, -4], [6, 13], [-6, 13]], b); line([[-7, 4], [-14, 15], [-6, 13]], r); line([[7, 4], [14, 15], [6, 13]], r); c.beginPath(); c.arc(0, -3, 3.3, 0, 7); c.stroke(); for (const x of [-3, 0, 3]) line([[x, 17], [x * 1.4, 24]], '#f7bb50'); };
+  const poster = () => { paper(46, 58, '#fff2e8'); c.fillStyle = '#ffc3ae'; c.fillRect(-18, -23, 36, 31); c.fillStyle = '#f59c86'; c.beginPath(); c.roundRect(-13, -3, 26, 8, 1.6); c.roundRect(-7, -11.4, 18, 7.6, 1.6); c.fill(); c.beginPath(); c.arc(0, -16.6, 4.7, 0, 7); c.fill(); line([[-14, 15], [14, 15]], '#dfc5a4', 1.8); line([[-9, 20.6], [9, 20.6]], '#dfc5a4', 1.2); };
+  const hills = () => { paper(34, 29, '#eaf0c0'); line([[-10, 7], [-3, -6], [2, 1.6], [5.6, -2.4], [11, 7]], '#98c48c', 1.2); };
+  const tally = () => { for (let j = 0; j < 4; j++) line([[j * 2.6, 0], [j * 2.6 + 0.4, 8.4]], '#dba67e', 0.7); line([[-1.6, 6.8], [10, 1.6]], '#dba67e', 0.7); };
+  // at the sides only, clear of the buttons on either screen
+  const room = (W - 210) / 2; if (room > 40) { const e = Math.max(34, Math.min(room * 0.42, 70)), s = Math.min(1, room / 74); at(e, H * 0.62, -0.05, s, poster); at(W - e, H * 0.6, 0.05, s, hills); at(e + room * 0.42, H * 0.17, 0.35, s, rocket); for (const i of [0, 1]) at(W - e - room * 0.4 + i * 15, H * 0.2, 0.02, s, tally); }
+  // light falls on the middle, where the pile stands
+  const g = c.createRadialGradient(W / 2, H * 0.42, H * 0.05, W / 2, H * 0.48, Math.max(W, H) * 0.62); g.addColorStop(0, 'rgba(255,248,241,.6)'); g.addColorStop(0.5, 'rgba(255,244,235,.2)'); g.addColorStop(1, `rgba(${shade},.2)`); c.fillStyle = g; c.fillRect(0, 0, W, H);
+}

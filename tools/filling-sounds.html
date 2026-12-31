@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Pile It Up!: filling sounds</title>
+<!-- To listen to every sound the ring has had while it fills. Not part of the game. -->
+<style>
+@font-face { font-family: 'Lilita One'; src: url(../fonts/LilitaOne-latin.woff2) format('woff2'); }
+* { box-sizing: border-box; } body { margin: 0; min-height: 100vh; padding: 24px 16px; background: #f7e2d2; color: #4a3f4f; font: 400 17px/1.35 'Lilita One', system-ui, sans-serif; } main { max-width: 640px; margin: auto; }
+h1 { font-size: 30px; font-weight: 400; margin: 0 0 4px; } p { margin: 0; } .top { color: #7b6570; margin-bottom: 14px; } label { display: inline-flex; gap: 8px; align-items: center; margin-bottom: 16px; cursor: pointer; } input { width: 20px; height: 20px; accent-color: #3f9f34; }
+.one { display: flex; align-items: center; gap: 14px; background: #fffdf6; border-radius: 12px; padding: 8px 16px 8px 8px; margin-bottom: 12px; box-shadow: 0 2px 5px #6e3c2c33; } .one > div { flex: 1; min-width: 0; } .one b { font-weight: 400; font-size: 20px; } .one p { color: #7b6570; font-size: 15px; }
+.one > .ring { position: relative; width: 96px; height: 88px; flex: none; } .ring canvas { position: absolute; }
+button { font: inherit; font-size: 18px; color: #fff; background: #3f9f34; border: 0; border-radius: 10px; min-width: 88px; height: 48px; cursor: pointer; box-shadow: 0 4px 0 #2b7a22; } button:hover { filter: brightness(1.07); } button:active { transform: translateY(3px); box-shadow: 0 1px 0 #2b7a22; } button.on { background: #b5472f; box-shadow: 0 4px 0 #84301d; } button:focus-visible { outline: 3px solid #2b6fd3; outline-offset: 3px; }
+@media (max-width: 460px) { .one > .ring { width: 76px; } .one { gap: 8px; } }
+</style>
+<main><h1>Which filling sound?</h1><p class="top">Press Play on each one, then tell me the number you like.</p><label><input type="checkbox" id="end" checked> Play the win sound at the end</label><div id="list"></div></main>
+<script type="module">
+import { ring } from '../src/ring.js';
+import * as notes from '../old/before-paper-ring/src/fanfare.js';
+import * as chords from '../old/before-traffic-ring/src/fanfare.js';
+import * as glide from '../old/before-flute/src/fanfare.js';
+import * as flute from '../old/before-three-notes/src/fanfare.js';
+import * as first from '../old/before-music/src/fanfare.js';
+const SEC = 3, tone = (h, t, f, len, vol) => { const o = h.ctx.createOscillator(), g = h.ctx.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g).connect(h.all); o.start(t); o.stop(t + len + 0.02); };
+const three = f => (h, t) => { [0, 1, 2].forEach(n => f(h, t + n, n)); return () => {}; }, long = m => (h, t) => m.climb(h, t, SEC), win = m => (h, t) => m.cheer(h, t, 0.26, 6, 0.06);
+const LIST = [
+  ['Three beeps', 'The very first one, from when the rocket and the green ring were new', first, three((h, t, n) => { const f = [784, 880, 1047][n]; tone(h, t, f, 0.14, 0.2); tone(h, t, f * 2, 0.08, 0.05); }), (h, t) => first.cheer(h, t, [0, 0.1, 0.2, 0.3, 0.4], 0.45)],
+  ['Three marimba notes', 'One note for each third of the ring', notes, three(notes.count), win(notes)],
+  ['Climbing notes and chords', 'In the game now: many notes that come closer together, with a heartbeat', chords, long(chords), win(chords)],
+  ['Rising slide', 'The one that sounded like a car engine', glide, long(glide), win(glide)],
+  ['Flute', 'One soft flute that climbs over a warm hum', flute, long(flute), win(flute)],
+];
+let ctx, now = null; const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function stop() { if (!now) return; const n = now; now = null; clearTimeout(n.timer); try { n.end(ctx.currentTime); } catch { /* it had ended */ } n.out.gain.setTargetAtTime(0, ctx.currentTime, 0.03); setTimeout(() => n.out.disconnect(), 400); n.b.textContent = 'Play'; n.b.classList.remove('on'); n.r.reset(); }
+const rows = LIST.map(([name, about, m, fill, cheer], i) => {
+  const row = document.createElement('div'), cv = document.createElement('canvas'), box = document.createElement('div'), text = document.createElement('div'), b = document.createElement('button'), title = document.createElement('b'), p = document.createElement('p'); row.className = 'one'; box.className = 'ring'; box.append(cv); title.textContent = `${i + 1}. ${name}`; p.textContent = about; text.append(title, p); b.textContent = 'Play'; b.setAttribute('aria-label', `Play sound ${i + 1}: ${name}`); row.append(box, text, b); document.getElementById('list').append(row);
+  const r = ring(cv, calm); r.size(1.8); r.at(box.clientWidth / 3.6, 24.5);
+  b.onclick = async () => {
+    const mine = now?.b === b; stop(); if (mine) return; ctx ??= new AudioContext(); await ctx.resume(); stop();
+    const out = ctx.createGain(); out.gain.value = 0.5; out.connect(ctx.destination); const h = m.hall(ctx, out), t = ctx.currentTime + 0.06; b.textContent = 'Stop'; b.classList.add('on');
+    const n = now = { b, r, out, t, won: false, end: fill(h, t) }; n.done = () => { n.won = true; n.end(ctx.currentTime); r.win(); if (document.getElementById('end').checked) cheer(h, ctx.currentTime + 0.004); n.timer = setTimeout(() => { if (now === n) { now = null; b.textContent = 'Play'; b.classList.remove('on'); } }, 1700); };
+  }; return r;
+});
+let last = performance.now(); requestAnimationFrame(function go(q) { const dt = Math.min(0.05, (q - last) / 1000); last = q; const p = now ? (ctx.currentTime - now.t) / SEC : 0; if (now && !now.won && p >= 1) now.done(); for (const r of rows) r.frame(dt, now?.r === r && !now.won && p > 0, Math.min(1, Math.max(0, p)), () => {}); requestAnimationFrame(go); });
+</script></html>

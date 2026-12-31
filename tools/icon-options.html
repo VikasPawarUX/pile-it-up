@@ -1,0 +1,20 @@
+<!doctype html><title>icon options</title><style>body{margin:0;background:#83FFE7;font:700 20px system-ui;color:#3a2350}#g{display:grid;grid-template-columns:repeat(3,auto);gap:14px 18px;padding:12px;justify-content:start}.o{display:flex;gap:7px;align-items:flex-end}canvas{border-radius:16%}</style><body><div id="g"></div><script type="module">
+// Other ideas for the icon, A to F. F was chosen and drawn a little larger: scene() in icon-scene.js. Not part of the game. pick('B') gives the canvas of one of them.
+import { studio, first, back, wood, sticker, wobble, drops, N } from './icon-scene.js';
+const S = studio(2), tau = Math.PI * 2, u = N / 10, all = {};
+const spot = (g, x, y) => { const a = g.rotation.y, X = x * g.scale.x, Y = y * g.scale.x; return [N / 2 + (g.position.x + X * Math.cos(a) - Y * Math.sin(a)) * u, N / 2 - (-g.position.z + Y * Math.cos(a) + X * Math.sin(a)) * u]; };
+// the penguin's worried face, as on the icon in use
+function worry(c, g, look = [0, -0.1]) { const k = u * g.scale.x / 2.02; for (const s of [-1, 1]) { const [x, y] = spot(g, s * 0.19, 0.42), dot = (r, ink, dx = 0, dy = 0) => { c.fillStyle = ink; c.beginPath(); c.arc(x + dx * k, y + dy * k, r * k, 0, tau); c.fill(); }; dot(0.335, '#3a2350'); dot(0.305, '#fff'); dot(0.155, '#3a2350', ...look); dot(0.055, '#fff', look[0] - 0.05, look[1] - 0.07); c.strokeStyle = '#fffaf0'; c.lineCap = 'round'; c.lineWidth = k * 0.095; c.beginPath(); c.moveTo(x - s * k * 0.17, y - k * 0.56); c.lineTo(x + s * k * 0.2, y - k * 0.42); c.stroke(); } }
+const sweat = (c, g, y = 0.45, d = 1) => { const [hx, hy] = spot(g, 0, y).map(v => v / N); drops(c, [[-1.5, 0.14, 0.023], [-1.95, 0.165, 0.017], [1.6, 0.14, 0.023], [2.05, 0.17, 0.017]].map(([a, r, s]) => [hx + Math.sin(a) * r * d, hy - Math.cos(a) * r * d * 0.8 + 0.01, a, s])); };
+function make(name, ink, parts, after, mid) { const G = parts.map(([k, ...p]) => { const g = S.add(k); S.put(g, ...p); return g; }), cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'); back(c, ink, 0.1, mid); wood(c, 0.095); sticker(c, S.shoot()); after?.(c, G); G.forEach(g => S.scene.remove(g)); all[name] = cv; }
+const marks = (c, y = 0.42) => wobble(c, [[0.5, y, 0.455, 3.32, 3.62], [0.5, y, 0.455, -0.48, -0.16]]);
+{ const cv = document.createElement('canvas'); cv.width = cv.height = N; first(cv.getContext('2d'), 0); all.A = cv; }
+const RED = ['#f0432a', '#fb6040', '#ffb27aff'], VIOLET = ['#6a3bd6', '#7f52e8', '#c3a2ffff'], PINK = ['#ff4f8b', '#ff6f9f', '#ffc2d6ff'], YELLOW = ['#ffc21a', '#ffd042', '#fff3a8ff'], BLUE = ['#2f6bff', '#4a82ff', '#a9c8ffff'];
+make('B', PINK, [['penguin', 0, -1.8, -0.05, 2.5, 0], ['watermelon', 0.1, 1.4, 0.2, 1.7, 2], ['pineapple', 0.45, 3.35, -0.25, 1.05, 1]], (c, G) => { worry(c, G[0]); sweat(c, G[0], 0.42, 1.3); marks(c, 0.4); });
+make('C', VIOLET, [['alien', 0, -2.0, 0, 2.6, 0], ['ufo', 0.1, 1.0, -0.18, 1.9, 2], ['star', 0.5, 3.2, 0.25, 1.6, 3]], c => marks(c, 0.36));
+make('D', RED, [['beachball', 0, -2.45, 0, 1.9, 0], ['elephant', 0, 1.35, 0.2, 2.75, 2]], c => marks(c));
+make('E', YELLOW, [['elephant', 0, -2.35, 0, 2.05, 0], ['pig', 0.35, 0.35, -0.12, 1.7, 1.5], ['penguin', -0.1, 2.7, 0.16, 1.45, 3]], (c, G) => { worry(c, G[2], [0, 0.1]); marks(c, 0.36); });
+make('F', BLUE, [['turtle', 0.1, -2.95, 0, 1.75, 0], ['giraffe', 0.2, 0.7, 0.2, 2.6, 2]], c => marks(c));
+for (const [k, cv] of Object.entries(all)) { const o = document.createElement('div'); o.className = 'o'; o.append(k); for (const n of [150, 44, 28]) { const v = document.createElement('canvas'); v.width = v.height = n * 2; v.style.width = n + 'px'; const q = v.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(cv, 0, 0, n * 2, n * 2); o.append(v); } g.append(o); }
+window.pick = k => all[k]; document.title = 'ready';
+</script>

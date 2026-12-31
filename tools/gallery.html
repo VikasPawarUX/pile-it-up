@@ -1,0 +1,10 @@
+<!doctype html><title>Every object</title><style>body{margin:0;background:#ddd0bc}canvas{display:block}</style><canvas id="c"></canvas>
+<script type="module">
+// every object, theme by theme. ?hulls draws the shapes that touch
+import { THREE } from '../src/art/shapes.js'; import { lighting } from '../src/stage.js'; import { draw } from '../src/art/index.js'; import { THEMES, all } from '../src/themes.js'; import { collider } from '../src/collider.js';
+const q = new URLSearchParams(location.search), list = THEMES.filter(t => !q.get('theme') || q.get('theme').split(',').includes(t.id)), W = 46, H = list.length * 5, k = innerWidth / W / 2 | 0 || 1, R = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true, alpha: false }); R.setPixelRatio(1);
+const rows = q.has('wide') ? 1 : 2, cols = 14 / rows; const S = new THREE.Scene(); lighting(R, S); S.background = new THREE.Color('#ddd0bc'); const w = cols * 3.4, h = list.length * rows * 4.4; R.setSize(innerWidth, innerWidth * h / w | 0, false); R.domElement.style.width = '100vw';
+list.forEach((t, r) => all(t).forEach((kind, i) => { const p = draw(kind), g = new THREE.Group(), s = +(q.get("scale") ?? 1), x = (i % cols + .5) * 3.4 - w / 2, z = (r * rows + (i / cols | 0) + .5) * 4.4 - h / 2; g.add(...p.build()); g.scale.setScalar(s); g.position.set(x, 0, z); S.add(g);
+  if (q.has('hulls')) { const c = collider(p.parts, s); for (const a of c.polys) { const v = a.v.map(([u, y]) => new THREE.Vector3(x + u + c.cx, 5, z - y - c.cy)); S.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(v), new THREE.LineBasicMaterial({ color: 0xff00aa }))); } } }));
+const c = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 1, 100); c.position.set(0, 50, 0); c.up.set(0, 0, -1); c.lookAt(0, 0, 0); R.render(S, c); const gl = R.getContext(); gl.colorMask(false, false, false, true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); document.title = 'ready';
+</script>

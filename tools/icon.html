@@ -1,0 +1,7 @@
+<!doctype html><title>icon</title><style>body{margin:0;background:#83FFE7}canvas{border-radius:16%;margin:8px}#c{width:560px;border-radius:0}</style><body><canvas id="c" width="1280" height="1280"></canvas><script type="module">
+// The icon and the first scene of the animated thumbnail. icon(n): the icon n pixels wide. draw(t): the scene at t seconds
+import { scene, N } from './icon-scene.js'; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; window.draw = t => { scene(g, t); return c; };
+window.small = (n, from = c) => { const v = document.createElement('canvas'); v.width = v.height = n; const k = v.getContext('2d'); k.imageSmoothingQuality = 'high'; k.drawImage(from, 0, 0, n, n); return v; }; window.icon = n => { draw(0); return small(n); };
+window.sheet = (a, b, n = 12) => { document.querySelectorAll('.s').forEach(e => e.remove()); for (let i = 0; i < n; i++) { draw(a + (b - a) * i / (n - 1)); const v = small(300); v.className = 's'; v.style.cssText = 'width:200px;margin:2px;border-radius:0'; document.body.append(v); } c.style.display = 'none'; };
+draw(0); for (const n of [180, 100, 60, 40]) { const v = small(n * 2); v.className = 's'; v.style.width = n + 'px'; document.body.append(v); } document.title = 'ready';
+</script>
