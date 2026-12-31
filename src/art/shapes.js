@@ -91,31 +91,33 @@ export const shoulder = (off, y, b, bv = b, n = 8) => Array.from({ length: n + 1
 // ---------- paint: soft clay ----------
 // One material for every object: each point carries its own colour. `bias` lets later paint win over what it lies on without
 // being lifted off it, and a slow noise dents the surface a little, as thumbs do. stage.js lights it.
-export const clay = new THREE.MeshStandardMaterial({ roughness: 0.68, side: THREE.DoubleSide, vertexColors: true, defines: { DENTS: 1 } });
+export const clay = new THREE.MeshStandardMaterial({ roughness: 0.68, side: THREE.DoubleSide, vertexColors: true });
+export const dents = { value: 1 };      // read by the shader: switching them off must not build a new program in the middle of a game
 // The eye sees thick things from a little above, which would push whatever is nearer to it down the picture: two things that touch would show a gap or overlap.
 // So every point is drawn where its outline is, however thick the thing (the shadows, the light and the table keep their depth). modelMatrix[3].y: what pose() has made up for already
 const FLAT = `#include <project_vertex>
   if (!isOrthographic) { vec4 w = modelMatrix * vec4(transformed, 1.); float D = cameraPosition.y; w.xz = cameraPosition.xz + (w.xz - cameraPosition.xz) * (D - w.y) / (D - modelMatrix[3].y); gl_Position = projectionMatrix * viewMatrix * w; }
 `;
 const knead = s => {
+  s.uniforms.dents = dents;
   s.vertexShader = 'attribute float bias; varying vec3 at;\n' + s.vertexShader.replace('#include <project_vertex>', FLAT + ' at = position; vec4 nearer = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + bias * .3 + .004, 1.); gl_Position.z = nearer.z / nearer.w * gl_Position.w;');
   // caps are wound either way round, so the normals given are the ones to trust
   s.fragmentShader = `#define gl_FrontFacing true
-    varying vec3 at;
-    #ifdef DENTS
+    varying vec3 at; uniform float dents;
     float hs(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
     float ns(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(hs(i), hs(i + vec3(1,0,0)), f.x), mix(hs(i + vec3(0,1,0)), hs(i + vec3(1,1,0)), f.x), f.y), mix(mix(hs(i + vec3(0,0,1)), hs(i + vec3(1,0,1)), f.x), mix(hs(i + vec3(0,1,1)), hs(i + vec3(1,1,1)), f.x), f.y), f.z); }
-    #endif
     ` + s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-    #ifdef DENTS
-    normal = normalize(normal + .14 * vec3(ns(at * 3.4) - .5, ns(at * 3.4 + 9.) - .5, 0.));
-    #endif`).replace('#include <color_fragment>', `#include <color_fragment>
+    if (dents > .5) normal = normalize(normal + .14 * vec3(ns(at * 3.4) - .5, ns(at * 3.4 + 9.) - .5, 0.));`).replace('#include <color_fragment>', `#include <color_fragment>
     { vec3 c = diffuseColor.rgb; float l = dot(c, vec3(.3, .59, .11)); diffuseColor.rgb = pow(clamp(mix(vec3(l), c, 1.2), 0., 1.), vec3(1.14)); }      // richer, as clay is
     #ifdef RED
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .035, .03), .78);
     #endif`);
 };
 clay.onBeforeCompile = knead;
+// The shadow is that of a thing just as flat: it starts where the thing is seen to stand. Cast from its full thickness it came out in front of the feet, and everything seemed to hover
+const flat = new THREE.MeshDepthMaterial(); flat.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+  { vec4 w = modelMatrix * vec4(transformed, 1.); w.y = modelMatrix[3].y + (w.y - modelMatrix[3].y) * .12; gl_Position = projectionMatrix * viewMatrix * w; }`); };
+class Lump extends THREE.Mesh { constructor(g, m) { super(g, m); this.customDepthMaterial = flat; } }      // a class, so that copies have it too
 // in the way of what the player holds
 export const red = clay.clone(); red.onBeforeCompile = knead; red.defines = { ...clay.defines, RED: 1 };
 const A = new THREE.Color(), B = new THREE.Color(), SRGB = THREE.SRGBColorSpace;
@@ -173,7 +175,7 @@ export class Paint {
     const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), bias = new Float32Array(n), idx = n > 65535 ? new Uint32Array(m) : new Uint16Array(m); let k = 0, w = 0;
     for (const [g, c, z] of list) { const from = k / 3, I = g.index?.array, v = g.attributes.position.count, L = I ? I.length : v; for (let i = 0; i < L; i++) idx[w++] = from + (I ? I[i] : i); bias.fill(z, from, from + v); pos.set(g.attributes.position.array, k); nor.set(g.attributes.normal.array, k); for (let i = 0; i < v * 3; i += 3) { col[k + i] = c.r; col[k + i + 1] = c.g; col[k + i + 2] = c.b; } k += v * 3; g.dispose(); }
     const out = new THREE.BufferGeometry(); out.setIndex(new THREE.BufferAttribute(idx, 1)); for (const [name, a, size] of [['position', pos, 3], ['normal', nor, 3], ['color', col, 3], ['bias', bias, 1]]) out.setAttribute(name, new THREE.BufferAttribute(a, size));
-    const mesh = new THREE.Mesh(out, clay); mesh.castShadow = mesh.receiveShadow = true; return [mesh];
+    const mesh = new Lump(out, clay); mesh.castShadow = mesh.receiveShadow = true; return [mesh];
   }
 }
 export { cellsOf, sizeOf };

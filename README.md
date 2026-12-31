@@ -57,6 +57,8 @@ Run: `python3 tools/serve.py`, then open http://localhost:4190
 | `old/before-new-name/` | the game called Balance Stuff |
 | `old/before-long-pan/` | the glide stopped after one step |
 | `old/before-collision/` | shapes that touch simplified too far, things drawn with the depth of the table |
+| `old/before-smooth/` | sound made at the first tap, shaders and drawings made in the middle of a game (short stalls on slow phones) |
+| `old/before-contact/` | shadows cast from the full thickness: they came out in front of the feet, and things seemed to hover |
 | `old/before-optional-slice/` | dashed line also on the table, hint "Tap to slice!" |
 | `old/before-more-slice/` | cutting in Fruit 1 only |
 | `old/before-slice/` | the game before the melon could be cut |
@@ -114,6 +116,10 @@ The line hangs at `LINES` (`src/themes.js`), a little higher than a pile gets by
 Height: while the ring fills, `gauge()` lets a chalk arrow grow beside the pile, with its height (1 unit = 10 m; faint on purpose, it is secondary). The best of every level is kept (`rooms[k].tall`) and shown under its stars in the level window.
 
 Very tall piles: `sink()` lets the table, the pile and the line glide down when its top is at 90% of the height of the screen (`EDGE`, the user's rule), and follows it however tall it gets (`follow()`); the foot of the pile then goes behind the paper. Never under a hand, but for one case: whatever is carried to just above the paper brings the table back, and at the upper edge the top (`lead()`). Only a pile too tall for the screen can be looked at from top to bottom, by dragging the wall or with the wheel (`browseTo()`). The size stays the same.
+**Poki's own button** (the pill, on phones only) lies on the left edge where the game asks for it: `movePill(0, y)` in poki.js, y in points from the top, at most half way down. `logoAt()` in main.js puts it in the upper left corner, in line with our buttons, on every screen. On phones the chalk level number starts to the right of it (`corner()`), and nothing else may stand there.
+
+**No stalls.** Whatever takes long is done behind the loading screen, one piece per picture: the audio system (`sound.prepare`), every shader (`V.ready`), the title and the icons. The other objects are drawn one by one while nothing is held. Lowering the quality only changes a number the shader reads (`dents`), so it never builds a new shader.
+
 **What touches is what is drawn.** `collider.js` cuts the outlines into convex pieces that stay within 0.03 units of the drawing: `node tools/check-outlines.mjs` measures all of them. `FLAT` in shapes.js takes the depth of the objects out of the perspective, so that two things that touch show no gap (the table keeps its depth). `tools/plans-mix.json` has towers of the other categories for tools/replay.js.
 
 **Cutting** (`CUT` and `HALVES` in themes.js; Fruit 1, 4, 6, 8 and 10: the watermelon, later also the orange and the apple if they were picked): an object with a dashed line is cut in two by a tap on the paper (`halve()` in main.js); holding still turns it. The dashed line shows only on the paper, not in the hand or on the table, where it can't be cut. The hint says that cutting is optional. Only Restart makes it whole again. Cutting has to pay off: the halves are flat below and blunt on top, so they stack, and the chalk lines of Fruit 1 (4.2) and Fruit 4 (5.4) are set where the halves get there more often than the whole fruit. In Fruit 1 (4.2) the star needs the halves, the whole melon only finishes the level; the other lines are within reach both ways. Balloons were suggested and dropped, as they would clutter the picture over the tower. `tools/plans-cut.json` has towers for tools/replay.js.

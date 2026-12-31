@@ -200,8 +200,8 @@ function browseTo(at) { dip.look ||= dip.to; at = clamp(at, tableTop(), dip.look
 let painted = '';
 // which level this is, 1 to 50, in chalk on the wall. It is written when the level changes, and stays behind everything
 function number() {
-  const N = $('number'), text = stage === 'home' || run ? '' : t('level', { n: room * PER + level + 1, all: '' }).replace(/\s*\/\s*/, ' ').trim(), key = text && text + scale.k; if (N.drawn === key) return; N.drawn = key; if (!text) return;
-  const cv = scrawl(text, 19, WALLS[room][3], scale.k, 78); cv.className = 'art'; cv.style.setProperty('--w', cv.W); cv.style.setProperty('--h', cv.H); if (still) cv.style.animation = 'none'; N.replaceChildren(cv);
+  const N = $('number'), text = stage === 'home' || run ? '' : t('level', { n: room * PER + level + 1, all: '' }).replace(/\s*\/\s*/, ' ').trim(), from = corner(), key = text && [text, scale.k, from, S.W].join(); if (N.drawn === key) return; N.drawn = key; if (!text) return;
+  const cv = scrawl(text, S.upright && handy() ? 16 : 19, WALLS[room][3], scale.k, Math.min(78, S.W - 126 - from)); N.style.left = `max(${from * S.px}px, env(safe-area-inset-left))`; cv.className = 'art'; cv.style.setProperty('--w', cv.W); cv.style.setProperty('--h', cv.H); if (still) cv.style.animation = 'none'; N.replaceChildren(cv);
 }
 // the wall in the colour of the category. Another colour comes up behind the old one, which fades
 let papered = '';
@@ -242,7 +242,7 @@ function gauge() {
     const slid = Math.min(SKY, dip.at * 0.32), drawn = drawings(S.W, S.H);
     const spots = side => { const edge = toAx(side < 0 ? Math.min(...bs.map(b => b.x0)) : Math.max(...bs.map(b => b.x1))) + side * 9, x = clamp(edge, 8, S.W - 8), out = x + side * (8 + w), fits = out > 2 && out < S.W - 2, lx = fits ? x + side * (7 + w / 2) : clamp(x, w / 2 + 2, S.W - w / 2 - 2);
       return (fits ? [7, 19, 31, 43, 55].filter(d => d === 7 || high + d < low - 12).map(d => [high + d, d / 12]) : [[high - 9, 8], ...low + 20 < S.H ? [[low + 9, 9]] : []]).map(([ly, extra]) => { const X2 = [lx - w / 2, lx + w / 2], Y2 = [ly - 7, ly + 7];
-        return { x, lx, ly, foot: ly > low, cost: Math.abs(edge - x) + extra + (side > 0 ? 1 : 0) + hit(X2, [mount[0] - HALF, mount[0] + HALF], Y2, [mount[1] - DISC, mount[1] + DISC]) + hit(X2, [S.W - 118, S.W], Y2, [0, 46]) + hit(X2, [0, 88], Y2, [0, 32]) + 3 * hit(X2, [(S.W - long) / 2, (S.W + long) / 2], Y2, [line - 7, line + 7]) + 5 * hit(X2, [(S.W - long) / 2 - 2, (S.W - long) / 2 + 16], Y2, [line - 9, line + 9]) + drawn.reduce((n, m) => n + 3 * hit(X2, [m[0], m[1]], Y2, [m[2] + slid, m[3] + slid]), 0) + (ly > low ? 3 * hit(X2, desk, Y2, [low, S.H]) : 0) }; }); };
+        return { x, lx, ly, foot: ly > low, cost: Math.abs(edge - x) + extra + (side > 0 ? 1 : 0) + hit(X2, [mount[0] - HALF, mount[0] + HALF], Y2, [mount[1] - DISC, mount[1] + DISC]) + hit(X2, [S.W - 118, S.W], Y2, [0, 46]) + hit(X2, [0, cornerEnd() + 4], Y2, [0, handy() ? 38 : 32]) + 3 * hit(X2, [(S.W - long) / 2, (S.W + long) / 2], Y2, [line - 7, line + 7]) + 5 * hit(X2, [(S.W - long) / 2 - 2, (S.W - long) / 2 + 16], Y2, [line - 9, line + 9]) + drawn.reduce((n, m) => n + 3 * hit(X2, [m[0], m[1]], Y2, [m[2] + slid, m[3] + slid]), 0) + (ly > low ? 3 * hit(X2, desk, Y2, [low, S.H]) : 0) }; }); };
     const at = [...spots(-1), ...spots(1)].sort((a, b) => a.cost - b.cost)[0]; rod = { ...at, low, high, h, n: -1, ink }; const [shaft, head] = arrowUp(Math.max(12, h), ink, scale.k, S.benchY <= S.H), trunk = el('div', 'trunk', shaft); head.classList.add('head'); E.replaceChildren(trunk, head, el('div', 'tall')); E.classList.remove('away', 'full');
   }
   const p = stage === 'won' ? 1 : clamp((count - 0.35) / 3, 0, 1), y = rod.low - rod.h * p, n = Math.round(metres(peak()) * p), [trunk, head, label] = E.children, px = v => v * S.px + 'px';
@@ -267,8 +267,9 @@ function dress() {
 // EXTRAS: Daily and Challenges are finished but hidden for now; true brings both back
 const EXTRAS = false;
 const ICON = { critters: 'elephant', fruit: 'pineapple', tea: 'teapot', circus: 'tent', moon: 'rocket' };
+function title() { const T = $('title'); const lk = S.px * dense(), size = S.tight ? 0.8 : 1; if (T.drawn !== lk * size) { T.drawn = lk * size; const l = logo(lk * size); l.className = 'art'; l.style.setProperty('--w', LOGO[0] * size); l.style.setProperty('--h', LOGO[1] * size); T.replaceChildren(l); } return T; }
 function menu() {
-  const T = $('title'); const lk = S.px * dense(), size = S.tight ? 0.8 : 1; if (T.drawn !== lk * size) { T.drawn = lk * size; const l = logo(lk * size); l.className = 'art'; l.style.setProperty('--w', LOGO[0] * size); l.style.setProperty('--h', LOGO[1] * size); T.replaceChildren(l); } T.setAttribute('aria-label', t('title')); T.style.top = (S.tight ? 38 : S.upright ? Math.round(S.H * (EXTRAS ? 0.09 : 0.125)) + 12 : S.short ? 0 : 6) * S.px + 'px';
+  const T = title(); T.setAttribute('aria-label', t('title')); T.style.top = (S.tight ? 38 : S.upright ? Math.round(S.H * (EXTRAS ? 0.09 : 0.125)) + 12 : S.short ? 0 : 6) * S.px + 'px';
   const P = $('play'), r = saved.rooms[room], k0 = room * PER; P.style.top = S.playY * S.px + 'px'; const [big, small] = [word(k0 + r.n + 1, 'num'), word(t('level', { n: '', all: '' }).replace(/[\s/第]+/g, ' ').trim(), 'lvl')]; P.replaceChildren(...stack(156, 34, el('div', 'row', el('div', 'which', art(card(36, 27, { ink: '#fffdf4', seed: 9, r: 5, rough: 0.4 })), el('div', 'in', small, big)), word(t('play'), 'go'), art(arrow())))); fit(P.querySelector('.go'), 78 * S.px); fit(small, 31 * S.px); P.setAttribute('aria-label', `${t('play')}: ${t(THEMES[room].id)}, ${t('level', { n: r.n + 1, all: PER })}`);
   const G = $('cards'), kept = G.contains(document.activeElement); G.style.width = (S.cols * 66 + (S.cols - 1) * 5) * S.px + 'px'; G.style.bottom = S.foot * S.px + 'px';
   G.replaceChildren(...THEMES.map((C, k) => { const on = k === room, shut = !isOpen(k), b = el('button', 'cat' + (on ? ' on' : '') + (shut ? ' shut' : ''), art(card(64, S.card - 2, { ink: shut ? '#f1e6da' : '#fffefa', seed: k + 2, r: 7, rough: 0.4, soft: true, tape: 'top', strips: ['#7fdc8c', '#ff9fc4', '#ffb066', '#ff8a7a', '#a9a0ff'][k] + 'e0', mark: on ? '#3fbf36' : '' })), el('div', 'in', art(picture(ICON[C.id], S.short ? 23 : 29)), word(t(C.id)), S.short ? '' : total(k) ? sum(k) : word(`${k * PER + 1}–${k * PER + PER}`, 'range'))); if (saved.rooms[k].done) { const m = art(icon('tick'), 'tick'); b.append(m); } if (shut) b.append(art(padlock(), 'lock')); if (shut) { b.setAttribute('aria-disabled', true); b.setAttribute('aria-label', `${t(C.id)}. ${t('shut', { room: t((missing(k) ?? THEMES[k - 1]).id) })}`); } b.setAttribute('aria-pressed', on); b.onclick = () => { sound.wake(); if (k === room) sound.play('paper', true); else browse(k - room); if (k === room) showLevels(); }; return b; })); for (const e of G.querySelectorAll('.word')) fit(e, 57 * S.px); if (kept) G.children[room].focus({ preventScroll: true });
@@ -330,8 +331,8 @@ const counter = ring($('chalk'), calm);
 // The ring, and after it the stars, come up over the pile: as near above its top as there is room, clear of the pile and of the buttons. Where nothing is free, in the place that covers least
 const DISC = 21, UNDER = 24, HALF = 48; let mount = [0, 0];
 const crown = () => {
-  const bs = items.map(i => i.body.box), top = Math.max(...bs.map(b => b.y1)), high = bs.filter(b => b.y1 > top - 1.6), mid = toAx((Math.min(...high.map(b => b.x0)) + Math.max(...high.map(b => b.x1))) / 2), right = S.W - 118; let best = null;
-  for (let x = HALF + 2; x <= S.W - HALF - 2; x += 4) { const free = Math.min(S.benchY, ...bs.filter(b => toAx(b.x1) > x - HALF + 4 && toAx(b.x0) < x + HALF - 4).map(b => toAy(b.y1))); let y = free - UNDER - 4; const low = x + HALF > right ? 46 + DISC : DISC + 5, short = Math.max(0, low - y); y = Math.max(y, low); const cost = short * 6 + Math.abs(x - mid) + (x - HALF < 88 && y < 50 ? 12 : 0); if (!best || cost < best[2]) best = [x, y, cost]; }
+  const bs = items.map(i => i.body.box), top = Math.max(...bs.map(b => b.y1)), high = bs.filter(b => b.y1 > top - 1.6), mid = toAx((Math.min(...high.map(b => b.x0)) + Math.max(...high.map(b => b.x1))) / 2), right = S.W - 118, end = cornerEnd() + 4; let best = null;
+  for (let x = HALF + 2; x <= S.W - HALF - 2; x += 4) { const free = Math.min(S.benchY, ...bs.filter(b => toAx(b.x1) > x - HALF + 4 && toAx(b.x0) < x + HALF - 4).map(b => toAy(b.y1))); let y = free - UNDER - 4; const low = x + HALF > right || handy() && x - HALF < corner() ? 46 + DISC : DISC + 5, short = Math.max(0, low - y); y = Math.max(y, low); const cost = short * 6 + Math.abs(x - mid) + (x - HALF < end && y < 50 ? 12 : 0); if (!best || cost < best[2]) best = [x, y, cost]; }
   mount = [best[0], best[1]]; counter.at(...mount);
 };
 // What is held floats in front of everything and touches nothing until it is let go. Where it would overlap something it cannot stay, and
@@ -628,7 +629,10 @@ function tune() {
 }
 
 // Poki's own button at the left edge of a phone: below the title and the level number, where it covers nothing
-const logoAt = () => poki.logo(Math.round((S.tight ? 114 : S.upright ? S.H * 0.125 + 104 : 48) * S.px));
+// Poki lays its own button over the left edge on phones, where we ask for it: 62 by 46 points on the screen, 92 by 64 on wide ones. It gets the corner, in line with our buttons, on every screen; nothing else goes there
+const PILL = () => innerWidth < 1211 ? [62, 46] : [92, 64], logoAt = () => poki.logo(Math.max(2, Math.round(22 * S.px - PILL()[1] / 2)));
+// where what stands in the upper left corner may start and must end, up to the camera button
+const corner = () => handy() ? PILL()[0] / S.px + 6 : 9, cornerEnd = () => corner() + ($('number').offsetWidth / S.px || 0);
 function resize() { if (held) release(false); press = null; still = true; measure(); painted = ''; if (stage === 'load') return; if (stage === 'home') home(); else { dress(); const { width, kinds } = plan(); S.unit = goal(); scene.remove(wood); const a = bench; world.remove(a); setBench(width, heft(kinds, k => model(k).shape)); bench.place(0, 0, a.a); S.unit = goal(); seat(true); look(); travel(0); $('earned')?.remove(); } still = false; fitPanel(); logoAt(); }
 addEventListener('resize', resize);
 // the first time the home screen comes on just as it does from a level: everything is put where a level would have it, unseen, and then goes home
@@ -637,11 +641,13 @@ function enter() {
   B.add('cut', 'play'); B.remove('home'); document.body.offsetWidth; B.remove('cut'); dirty = true; const L = $('load'); L.classList.add('gone'); setTimeout(() => L.remove(), 400); setTimeout(() => home(room), calm ? 0 : 200);
 }
 async function load() {
-  measure(); await fontReady; const jobs = [...new Set([...PILES[THEMES[room].id].map(p => p[0]), ...Object.values(ICON), ...all(THEMES[room])])].map(k => () => model(k));
-  for (let i = 0; i < jobs.length; i++) { jobs[i](); window.loading?.((i + 1) / jobs.length); if (!document.hidden) await new Promise(ok => setTimeout(ok)); }
+  measure(); await fontReady;
+  const kinds = [...new Set([...PILES[THEMES[room].id].map(p => p[0]), ...Object.values(ICON), ...all(THEMES[room])])], jobs = [() => { try { sound.prepare(); } catch {} }, () => model(kinds[0]), () => V.ready(model(kinds[0]).body), ...kinds.map(k => () => model(k)), title, ...Object.values(ICON).map(k => () => picture(k, S.short ? 23 : 29))];
+  for (let i = 0; i < jobs.length; i++) { await jobs[i](); window.loading?.((i + 1) / jobs.length); if (!document.hidden) await new Promise(ok => setTimeout(ok)); }
   still = true; home(room); still = false; frame(0); V.warm(items[0].root.children[0]); enter(); poki.loaded(); logoAt();
-  // the other piles, one drawing at a time, so that changing the category does not wait for them
-  const more = Object.values(PILES).flat().map(p => p[0]).filter(k => !made.has(k)), next = () => { if (more.length) { model(more.pop()); setTimeout(next, 50); } }; setTimeout(next, 600);
+  // everything else, one drawing at a time while nothing is held, so that no level has to wait for its things: first what the chosen category needs
+  const rest = [...new Set([...Object.values(PILES).flat().map(p => p[0]), ...THEMES.flatMap(all), ...Object.entries(HALVES).flatMap(([k, two]) => [k + 'cut', ...two])])], next = () => {
+    if (!held && !press && (stage !== 'play' || clock > opens + 0.5)) { const mine = [...PILES[THEMES[room].id].map(p => p[0]), ...all(THEMES[room]), ...Object.values(CUT[THEMES[room].id] ?? {}).flat().flatMap(k => [k + 'cut', ...HALVES[k]])], k = mine.find(k => !made.has(k)) ?? rest.find(k => !made.has(k)); if (!k) return; model(k); skip = Math.max(skip, 2); } setTimeout(next, 110); }; setTimeout(next, 900);
   let last = performance.now(); V.R.setAnimationLoop(now => { if (now - last < 10) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; frame(dt); });
 }
 load();

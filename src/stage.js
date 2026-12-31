@@ -1,7 +1,7 @@
 // The stage: light, the wooden table, the tray, and the one camera. The camera hangs above the middle of the picture but looks straight ahead, like
 // a lens that is shifted: the plane the objects stand in keeps its exact shape, so that the hand and the physics need no
 // correction, and yet the top of the table can be seen.
-import { THREE, Paint, clay, red, round, rect, disc, stroke } from './art/shapes.js';
+import { THREE, Paint, clay, red, dents, round, rect, disc, stroke } from './art/shapes.js';
 
 let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 function grain(down) {
@@ -61,7 +61,7 @@ export function lighting(R, scene) {
 const phone = () => Math.min(innerWidth, innerHeight) < 500;
 export const dense = () => Math.min(devicePixelRatio || 1, phone() ? 3 : 2);
 export function stage(canvas) {
-  const R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); R.setClearColor(0, 0); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+  const R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); R.setClearColor(0, 0); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene(), sun = lighting(R, scene), cam = new THREE.PerspectiveCamera(), eye = new THREE.Vector3(); cam.up.set(0, 0, -1); sun.castShadow = true; sun.shadow.radius = 9;
   // the wall is painted on a canvas behind this one; here it only catches shadows
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.ShadowMaterial({ color: 0xb0624a, opacity: 0.12 })); wall.rotation.x = -Math.PI / 2; wall.position.y = -2.6; wall.receiveShadow = true; scene.add(wall);
@@ -82,18 +82,25 @@ export function stage(canvas) {
       const big = R.domElement, k = R.getPixelRatio(), f = Math.min(1, big.width / w, big.height / h), m = Math.floor(w * f), n = Math.floor(h * f), out = document.createElement('canvas'), v = R.getSize(new THREE.Vector2()); out.width = w; out.height = h;
       S.view(l, r, t, b); R.setViewport(0, 0, m / k, n / k); R.setScissor(0, 0, m / k, n / k); R.setScissorTest(true); R.clear(); R.render(scene, cam); out.getContext('2d').drawImage(big, 0, big.height - n, m, n, 0, 0, w, h); R.setScissorTest(false); R.setViewport(0, 0, v.x, v.y); return out;
     },
+    // has every program that will be needed built by the graphics card in the background, while the loading screen keeps moving
+    async ready(body) {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 4; const g = new THREE.Group(), hot = body.clone(), paper = tray(1, 1, 0.1, cv); hot.material = red; g.add(body.clone(), hot, table(2, false, 1), paper, strips([[0, 0, 0]], 1)); scene.add(g);
+      const alone = booth(S, body.clone()), done = Promise.all([R.compileAsync(scene, cam), R.compileAsync(alone, cam)]).catch(() => {}); await Promise.race([done, new Promise(ok => setTimeout(ok, 4000))]); scene.remove(g); paper.discard();
+    },
     // gets the red clay ready, so that the first overlap does not stutter
     warm(mesh) { const o = mesh.clone(); o.material = red; scene.add(o); R.render(scene, cam); scene.remove(o); },
     size(w, h) { size = [w, h]; R.setPixelRatio(Math.min(devicePixelRatio || 1, (phone() ? [3, 2.4, 2, 1.6] : [2, 1.5, 1, 0.8])[level])); R.setSize(w, h, false); },
     get level() { return level; },
     // 0 is the finest. A computer that cannot keep up is given fewer pixels, a coarser shadow and no dents
-    quality(n) { n = Math.min(3, n); if (n === level) return false; level = n; const m = [2048, 2048, 1024, 512][n]; sun.shadow.mapSize.setScalar(m); sun.shadow.bias = -0.0008 * 2048 / m; sun.shadow.normalBias = [0.07, 0.07, 0.1, 0.16][n]; sun.shadow.map?.dispose(); sun.shadow.map = null; if (n >= 2 === !!clay.defines.DENTS) for (const m of [clay, red]) { if (n >= 2) delete m.defines.DENTS; else m.defines.DENTS = 1; m.needsUpdate = true; } S.size(...size); return true; },
+    quality(n) { n = Math.min(3, n); if (n === level) return false; level = n; const m = [2048, 2048, 1024, 512][n]; sun.shadow.mapSize.setScalar(m); sun.shadow.bias = -0.0008 * 2048 / m; sun.shadow.normalBias = [0.07, 0.07, 0.1, 0.16][n]; sun.shadow.map?.dispose(); sun.shadow.map = null; dents.value = n < 2 ? 1 : 0; S.size(...size); return true; },
   };
   S.quality(0); return S;
 }
+// where one object has its picture taken
+function booth(S, g) { const s = new THREE.Scene(), l = new THREE.DirectionalLight(0xfff1e2, 2.5); l.position.set(-7, 15, -11); s.environment = S.scene.environment; s.environmentIntensity = 0.42; s.add(g, new THREE.HemisphereLight(0xfff6ee, 0xeab09c, 0.92), l); return s; }
 // a picture of one object on its own, `n` screen pixels wide and high
 export function snap(S, make, half, n) {
-  const s = new THREE.Scene(), c = new THREE.OrthographicCamera(-half, half, half, -half, 1, 60), g = make(), R = S.R, k = R.getPixelRatio(), out = document.createElement('canvas'); c.position.set(0, 40, 0); c.up.set(0, 0, -1); c.lookAt(0, 0, 0); s.environment = S.scene.environment; s.environmentIntensity = 0.42; s.add(g, new THREE.HemisphereLight(0xfff6ee, 0xeab09c, 0.92)); const l = new THREE.DirectionalLight(0xfff1e2, 2.5); l.position.set(-7, 15, -11); s.add(l);
+  const s = booth(S, make()), c = new THREE.OrthographicCamera(-half, half, half, -half, 1, 60), R = S.R, k = R.getPixelRatio(), out = document.createElement('canvas'); c.position.set(0, 40, 0); c.up.set(0, 0, -1); c.lookAt(0, 0, 0);
   // taken in a corner of the game's own canvas, which is drawn again straight after
   const big = R.domElement, m = Math.min(n, big.width, big.height); R.setViewport(0, 0, m / k, m / k); R.setScissor(0, 0, m / k, m / k); R.setScissorTest(true); R.clear(); R.render(s, c); out.width = out.height = n; out.getContext('2d').drawImage(big, 0, big.height - m, m, m, 0, 0, n, n); R.setScissorTest(false); const v = R.getSize(new THREE.Vector2()); R.setViewport(0, 0, v.x, v.y); return out;
 }

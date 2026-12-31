@@ -9,6 +9,6 @@ export const poki = {
   stop() { if (playing) { playing = false; send('gameplayStop'); } },
   // where players get to: every level, 1 to 50, when it is opened and when it stands. Levels of a finished room count apart, as 'replay'
   level(n, again, what) { send('measure', again ? 'replay' : 'level', String(n + 1), what); },
-  // Poki's logo lies over the left edge on phones: moved below the buttons there
+  // where Poki's own button lies on the left edge on phones: so many points from the top (movePill takes a percentage of the height and points on top of that)
   logo(y) { send('movePill', 0, y); },
 };
