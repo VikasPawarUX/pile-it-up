@@ -1,7 +1,7 @@
 // Every word of the game. To add a language, copy `en`, name it by its code, translate the right-hand sides, and run tools/make-fonts.py if it is not written in the letters of Lilita One.
 // {n} and so on are filled in by the game. A line that is missing (daily piles and challenges, which are hidden) falls back to English.
 // the version players see in the settings; tools/build-poki.sh names the zip after it
-export const VERSION = '1.1';
+export const VERSION = '1.2';
 export const TEXT = { en: {
     starDone: "Finished", starHigh: "Height", starSafe: "No falls", high: "Reach the line for a star!", replay: "Play again", levels: "Levels",
     gallery: 'Gallery', snap: 'Take a photo', noShots: 'Tap the camera while you play. Your photos are kept here!', sureShot: 'Delete this photo?', del: 'Delete', noRoom: 'No room for more photos',
