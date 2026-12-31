@@ -8,7 +8,7 @@ Run: `python3 tools/serve.py`, then open http://localhost:4190
 
 ## How it plays
 
-- A category has ten levels. Level 1 has three objects, and every finished level lets the player pick one of two new ones, so level 10 has twelve of the category's fourteen. A category opens when all before it are finished. The order is that of `THEMES`; saves (`order`) and photos (`cat`) from before Tea Party and Fruit changed places are put right when read (`inOrder()`, `inPlace()`).
+- A category has ten levels. Level 1 has three objects, and every finished level lets the player pick one of two new ones, so level 10 has twelve of the category's fourteen. The Critters are shorter (`COUNTS` in themes.js: 3, 4, 4, 5, 5, 6, 6, 7, 7, 8), because in the first Poki test most players left in the middle of these levels: `kindsIn()` always brings the newest object and lets the others take turns to rest. A category opens when all before it are finished. The order is that of `THEMES`; saves (`order`) and photos (`cat`) from before Tea Party and Fruit changed places are put right when read (`inOrder()`, `inPlace()`).
 - Each category plays differently:
 
 | Category | What is different |

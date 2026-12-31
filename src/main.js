@@ -2,7 +2,7 @@
 import { THREE } from './art/shapes.js';
 import { stage as theatre, table, tray, strips, jam, tint, snap, dense } from './stage.js';
 import { draw } from './art/index.js';
-import { THEMES, PER, all, benchOf, sizeOf, VIEW, WIDEST, TAPED, tapedIn, JAM, jamIn, CUT, HALVES, cutIn, LINES } from './themes.js';
+import { THEMES, PER, all, benchOf, countOf, kindsIn, sizeOf, VIEW, WIDEST, TAPED, tapedIn, JAM, jamIn, CUT, HALVES, cutIn, LINES } from './themes.js';
 import { DAILY, DARES } from './extras.js';
 import { collider } from './collider.js';
 import { Body, overlap } from './physics.js';
@@ -125,7 +125,7 @@ function home(k = room) {
   bank(); settle(); stage = 'home'; run = replay = null; rule = 'plain'; const old = clearBoard(); room = saved.at = k; save(); poki.stop(); lay(); dress(); setBench(SHELF); heap(); S.unit = goal(); arrive(old); look(); dirty = true;
 }
 // what a level is played with: what was picked on the way there. A level that is played again after the category was finished has the picks of that time (`kept`)
-const chosen = () => { const r = saved.rooms[room]; return [...new Set([...r.picks, ...r.kept, ...THEMES[room].more])]; }, kindsNow = () => [...THEMES[room].start, ...chosen().slice(0, level)];
+const chosen = () => { const r = saved.rooms[room]; return [...new Set([...r.picks, ...r.kept, ...THEMES[room].more])]; }, kindsNow = () => kindsIn(room, level, chosen());
 // what is played: a level of a category or, with `run`, today's pile or a challenge
 const plan = () => run ? (run.type === 'daily' ? DAILY : DARES)[run.i] : { rule: THEMES[room].rule, width: benchOf(room, level), kinds: kindsNow() }, code = () => !run ? room * PER + level : run.type === 'daily' ? 900 : 1000 + run.i;
 // `n`: a level that is played again, for its stars; it changes nothing about how far the category has come. Without any of these the same is begun once more
@@ -139,7 +139,8 @@ function begin(next, hold = 0, n = null) {
 // how large one unit is drawn. It never changes within a level: room for the widest bench of all and a pile VIEW high (tools/check-levels.mjs builds within it).
 // An upright phone has little width, so there it is the bench of this very level that has to fit, and the first piles, which are low, need less height
 function goal() {
-  if (stage !== 'home' && S.upright) return Math.min((S.benchY - 3) / (run ? VIEW : Math.min(VIEW, 6.3 + level * 0.17)), (S.W - 8) / (plan().width + 1.6 + level * 0.07));
+  const extra = countOf(room, level) - 3;      // more objects, more room
+  if (stage !== 'home' && S.upright) return Math.min((S.benchY - 3) / (run ? VIEW : Math.min(VIEW, 6.3 + extra * 0.17)), (S.W - 8) / (plan().width + 1.6 + extra * 0.07));
   if (stage !== 'home') return Math.min((S.benchY - 3) / VIEW, (S.W - 8) / (WIDEST + 1.6));
   const up = ($('title').offsetTop + $('title').offsetHeight) / S.px - 2; return Math.min((S.benchY - up) / HIGH, (S.W - 12) / (SHELF + 0.4), 27);
 }
