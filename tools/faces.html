@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>Faces</title><body style="margin:0;background:#f4e2d4"><canvas id="c" style="display:block;width:100vw;height:100vh"></canvas>
+<script type="module">
+// every thing with a face in all its looks, one above the other: open, shut, glad, afraid. ?from=0&n=7
+import { THREE } from '../src/art/shapes.js'; import { draw } from '../src/art/index.js'; import { bodyOf, LOOKS } from '../src/art/faces.js'; import { THEMES, all } from '../src/themes.js'; import { stage } from '../src/stage.js';
+const q = new URLSearchParams(location.search), list = THEMES.flatMap(all).filter(k => draw(k).eyes.length), n = +(q.get('n') ?? 7), some = list.slice(+(q.get('from') ?? 0)).slice(0, n); window.list = list;
+const V = stage(document.getElementById('c')), W = 3.2, H = 2.9; V.size(innerWidth, innerHeight); const unit = Math.min(innerWidth / (n * W), innerHeight / (4 * H)), h = innerHeight / unit / 2, w = innerWidth / unit / 2; V.view(w, w, h, h);
+some.forEach((k, i) => LOOKS.forEach((name, j) => { const g = new THREE.Group(), b = bodyOf(draw(k)); for (const c of b.children) c.visible = c.name === name; g.add(b); V.scene.add(g); V.pose(g, (i - (n - 1) / 2) * W, (1.5 - j) * H, 0); })); V.render(); requestAnimationFrame(() => V.render());
+</script>

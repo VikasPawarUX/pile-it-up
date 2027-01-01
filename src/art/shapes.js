@@ -130,7 +130,7 @@ function near(O, x, z) {
   return { d: Math.sqrt(d), nx, nz, inside };
 }
 export class Paint {
-  constructor({ h = 0.36, b = 0.2 } = {}) { this.h = h; this.b = b; this.front = []; this.parts = []; this.z = 0; }      // z: later paint wins in the depth test without being lifted off the surface
+  constructor({ h = 0.36, b = 0.2 } = {}) { this.h = h; this.b = b; this.front = []; this.parts = []; this.eyes = []; this.z = 0; }      // z: later paint wins in the depth test without being lifted off the surface
   add(g, color, list = this.front) { list.push([g, new THREE.Color(color), this.z]); return this; }
   // an inflated cut-out: round shoulders of width b, never deeper than the shape is wide. `up` stacks it on others
   base(O, color, { up = 0, y = 0, h = this.h, b = this.b, gap = 0.06 } = {}) {
@@ -166,12 +166,13 @@ export class Paint {
     this.loose(pos, color, nor, idx); this.z += 0.012; return this;
   }
   // everything painted so far as one mesh
-  build() {
-    const list = this.front; let n = 0, m = 0; for (const [g] of list) { const v = g.attributes.position.count; n += v; m += g.index ? g.index.count : v; }
+  build() { return [this.mesh(this.front)]; }
+  mesh(list, shade = true) {
+    let n = 0, m = 0; for (const [g] of list) { const v = g.attributes.position.count; n += v; m += g.index ? g.index.count : v; }
     const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), bias = new Float32Array(n), idx = n > 65535 ? new Uint32Array(m) : new Uint16Array(m); let k = 0, w = 0;
     for (const [g, c, z] of list) { const from = k / 3, I = g.index?.array, v = g.attributes.position.count, L = I ? I.length : v; for (let i = 0; i < L; i++) idx[w++] = from + (I ? I[i] : i); bias.fill(z, from, from + v); pos.set(g.attributes.position.array, k); nor.set(g.attributes.normal.array, k); for (let i = 0; i < v * 3; i += 3) { col[k + i] = c.r; col[k + i + 1] = c.g; col[k + i + 2] = c.b; } k += v * 3; g.dispose(); }
     const out = new THREE.BufferGeometry(); out.setIndex(new THREE.BufferAttribute(idx, 1)); for (const [name, a, size] of [['position', pos, 3], ['normal', nor, 3], ['color', col, 3], ['bias', bias, 1]]) out.setAttribute(name, new THREE.BufferAttribute(a, size));
-    const mesh = new Lump(out, clay); mesh.castShadow = mesh.receiveShadow = true; return [mesh];
+    const mesh = new Lump(out, clay); mesh.castShadow = shade; mesh.receiveShadow = true; return mesh;
   }
 }
 export { cellsOf, sizeOf };

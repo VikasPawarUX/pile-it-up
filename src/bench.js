@@ -11,11 +11,18 @@ export function jamAt(shape, dir, r) { const dx = Math.cos(dir), dy = Math.sin(d
 export const bend = (shape, q) => { const tx = -q.ny, ty = q.nx, out = x => { let best = -1e9; for (const p of shape.polys) p.v.forEach((v, i) => { const w = p.v[(i + 1) % p.v.length], a = (v[0] - q.x) * tx + (v[1] - q.y) * ty, b = (w[0] - q.x) * tx + (w[1] - q.y) * ty; if ((a - x) * (b - x) > 0 || a === b) return; const t = (x - a) / (b - a), d = (v[0] + (w[0] - v[0]) * t - q.x) * q.nx + (v[1] + (w[1] - v[1]) * t - q.y) * q.ny; if (d > best) best = d; }); return best; }; return x => Math.max(0, Math.min(0.12, -out(-x))); };
 export const load = (kinds, shapeOf) => kinds.reduce((m, k) => m + shapeOf(k).area * (WEIGHT[k] ?? 1), 0);
 // The order in which the objects come, one at a time: shuffled anew at every start. Only the first one is always among the heavier half, as what comes first has to carry the rest,
-// and `fresh`, the one just chosen, is among the first four. tools/check-levels.mjs builds levels dealt by this very rule
-export function deal(kinds, shapeOf, fresh = null, rnd = Math.random, free = false) {
+// and `fresh`, the one just chosen, is among the first four; `lead`, if there is one, comes before all. tools/check-levels.mjs builds levels dealt by this very rule
+export function deal(kinds, shapeOf, fresh = null, rnd = Math.random, free = false, lead = null) {
   const m = k => shapeOf(k).area * (WEIGHT[k] ?? 1), out = [...kinds]; for (let i = out.length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [out[i], out[j]] = [out[j], out[i]]; }
   if (!free) { const heavy = [...kinds].sort((a, b) => m(b) - m(a)).slice(0, Math.ceil(kinds.length / 2)), i = out.findIndex(k => heavy.includes(k)); if (i > 0) out.unshift(out.splice(i, 1)[0]); }
-  const i = out.indexOf(fresh); if (i > 3) out.splice(1 + rnd() * 3 | 0, 0, out.splice(i, 1)[0]); return out;
+  const i = out.indexOf(fresh); if (i > 3) out.splice(1 + rnd() * 3 | 0, 0, out.splice(i, 1)[0]); if (out.includes(lead)) out.unshift(out.splice(out.indexOf(lead), 1)[0]); return out;
+}
+// now and then a thing arrives turned, by one or two taps of the turn button, so that it has to be set right; never in every level (the owner's wish).
+// `able`: those that may. Round ones do not count, as turning them changes nothing. Gives [kind, angle] for none, one or, from level 6, at times two of them
+export const ROUND = ['orange', 'apple', 'beachball', 'swissroll', 'moonrock'];
+export function leaning(able, n, rnd = Math.random) {
+  if (!n) return []; const luck = rnd(), many = n < 5 ? +(luck < 0.45) : luck < 0.2 ? 2 : +(luck < 0.65), from = able.filter(k => !ROUND.includes(k)), out = [];
+  while (out.length < many && from.length) out.push([from.splice(rnd() * from.length | 0, 1)[0], rnd() < 0.5 ? Math.PI / 4 : Math.PI / 2]); return out;
 }
 // mass: all that will stand on it, so that a seesaw stays as lively with twelve things as with three
 export function benchBody(w, rule = 'plain', mass = 8) {

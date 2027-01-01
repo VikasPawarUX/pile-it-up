@@ -2,11 +2,11 @@
 import { THREE } from './art/shapes.js';
 import { stage as theatre, table, strips, jam, snap, dense } from './stage.js';
 import { draw } from './art/index.js';
-import { THEMES, PER, all, benchOf, countOf, kindsIn, sizeOf, VIEW, WIDEST, TAPED, tapedIn, JAM, jamIn, CUT, HALVES, cutIn } from './themes.js';
+import { THEMES, PER, all, benchOf, countOf, kindsIn, sizeOf, VIEW, WIDEST, tapedIn, JAM, jamIn, leadIn, LEAN, CUT, HALVES, cutIn } from './themes.js';
 import { DAILY, DARES } from './extras.js';
 import { collider } from './collider.js';
 import { Body, overlap } from './physics.js';
-import { benchBody, bodyFor, worldFor, load as heft, deal, tapeDown, jamAt, bend } from './bench.js';
+import { benchBody, bodyFor, worldFor, load as heft, deal, leaning, tapeDown, jamAt, bend } from './bench.js';
 import { wall, WALLS, drawings } from './backdrop.js';
 import { ring } from './ring.js';
 import { PILES, HIGH, SHELF } from './piles.js';
@@ -18,6 +18,7 @@ import { celebrate, flutter, clear } from './confetti.js';
 import { store } from './store.js';
 import { poki } from './poki.js';
 import { openAlbum } from './album.js';
+import { bodyOf } from './art/faces.js';
 
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), el = (tag, cls = '', ...kids) => { const e = document.createElement(tag); e.className = cls; e.append(...kids); return e; };
 const art = (e, cls = '') => { if (cls) e.classList.add(cls); return e; };
@@ -39,7 +40,9 @@ function inOrder(s) {
   return { ...s, rooms: THEMES.map(T => { const k = order.indexOf(T.id), r = s.rooms[k]; return r && old ? { ...r, open: old[k] } : r; }), at: Math.max(0, THEMES.findIndex(T => T.id === id)) };
 }
 const inPlace = p => { if (!p) return p; const k = Math.max(0, THEMES.findIndex(T => T.id === (p.cat ?? FIRST[p.room]))); return { ...p, room: k, n: k * PER + (p.n - 1) % PER + 1 }; };
-try { const s = inOrder(JSON.parse(store.get(SLOT))); if (s?.rooms) THEMES.forEach((T, k) => { const r = s.rooms[k]; if (r && Array.isArray(r.picks) && r.picks.every(p => T.more.includes(p)) && r.picks.length === r.n && r.n < PER) saved.rooms[k] = { n: r.n, picks: r.picks, best: saved.rooms[k].best.map((_, i) => r.best?.[i] | 0), tall: saved.rooms[k].tall.map((_, i) => r.tall?.[i] | 0), kept: Array.isArray(r.kept) ? [...new Set(r.kept)].filter(p => T.more.includes(p)) : [], done: !!r.done, open: r.open ? 1 : 0, time: r.time >= 0 && r.time !== null ? +r.time : r.n && !TEST ? null : 0 }; }); THEMES.forEach((_, k) => { if (s?.rooms?.[k]?.owed) { saved.rooms[k].owed = 1; settle(k); } }); saved.at = clamp(s?.at | 0, 0, THEMES.length - 1); saved.daily = String(s?.daily ?? ''); saved.dares = DARES.map((_, i) => s?.dares?.[i] ? 1 : 0); } catch { /* a fresh start */ }
+// Since version 2 a category starts with one more, which an older save may have as a pick: another one takes its place, so that nobody loses a level
+const mend = (picks, n, T) => { const has = [...new Set(picks)].filter(p => T.more.includes(p)); return [...has, ...T.more.filter(p => !has.includes(p))].slice(0, n); };
+try { const s = inOrder(JSON.parse(store.get(SLOT))); if (s?.rooms) THEMES.forEach((T, k) => { const r = s.rooms[k]; if (r && Array.isArray(r.picks) && r.n >= 0 && r.n < PER) saved.rooms[k] = { n: r.n | 0, picks: mend(r.picks, r.n, T), best: saved.rooms[k].best.map((_, i) => r.best?.[i] | 0), tall: saved.rooms[k].tall.map((_, i) => r.tall?.[i] | 0), kept: Array.isArray(r.kept) ? [...new Set(r.kept)].filter(p => T.more.includes(p)) : [], done: !!r.done, open: r.open ? 1 : 0, time: r.time >= 0 && r.time !== null ? +r.time : r.n && !TEST ? null : 0 }; }); THEMES.forEach((_, k) => { if (s?.rooms?.[k]?.owed) { saved.rooms[k].owed = 1; settle(k); } }); saved.at = clamp(s?.at | 0, 0, THEMES.length - 1); saved.daily = String(s?.daily ?? ''); saved.dares = DARES.map((_, i) => s?.dares?.[i] ? 1 : 0); } catch { /* a fresh start */ }
 // a category opens when all before it are finished. What was played in one that is shut is kept for later
 const missing = k => THEMES.slice(0, k).find((_, i) => !saved.rooms[i].done);      // the first that is still to be finished before it
 const isOpen = k => TEST || !!saved.rooms[k].open || !missing(k); while (!isOpen(saved.at)) saved.at--;
@@ -50,7 +53,7 @@ const V = theatre($('c')), scene = V.scene;
 
 // drawings and their shapes are made once and shared
 const made = new Map();
-function model(kind) { let m = made.get(kind); if (!m) { const p = draw(kind), size = sizeOf(kind), shape = collider(p.parts, size), body = p.build()[0]; body.scale.setScalar(size); body.position.set(-shape.cx, 0, shape.cy); made.set(kind, m = { shape, body }); } return m; }
+function model(kind) { let m = made.get(kind); if (!m) { const p = draw(kind), size = sizeOf(kind), shape = collider(p.parts, size), body = bodyOf(p); body.scale.setScalar(size); body.position.set(-shape.cx, 0, shape.cy); made.set(kind, m = { shape, body }); } return m; }
 const pose = V.pose;
 // a small picture of an object, for cards and signs
 const pictures = new Map();
@@ -92,7 +95,7 @@ function look() { if (quick()) Object.assign(lens, { u: S.unit, b: S.benchY, t: 
 function clearBoard() { bank(); clearTimeout(fading); $('fresh')?.remove(); const old = items; strike(); items = []; hang = press = null; count = twirl = 0; later = []; world = worldFor(rule); clear(); $('hint').hidden = true; $('tip').hidden = true; $('hand').style.opacity = 0; closePanel(); counter.reset(); return old; }
 const strike = () => { if (wood) { scene.remove(wood); wood.traverse(o => o.geometry?.dispose()); wood = null; } };
 function setBench(w, mass) { bench = benchBody(w, rule, mass); world.add(bench); strike(); const tips = !!bench.swing, same = shelf && grow.tips === tips; wood = table(w, tips, (S.H - S.benchY) / goal() + 2); scene.add(wood); grow = { from: same ? shelf / w : 1, rise: !same && !!shelf, tips, t: quick() ? 1 : 0 }; shelf = w; }
-function addItem(kind, where, fixed = false) { const { shape, body } = model(kind), it = { kind, shape, body: bodyFor(kind, shape, rule, fixed), root: new THREE.Group(), where, turn: 0, a: 0, s: 0.01, x: 0, y: 0, was: 0, sunk: false }; it.body.item = it; it.root.add(body.clone()); scene.add(it.root); items.push(it); return it; }
+function addItem(kind, where, fixed = false) { const { shape, body } = model(kind), it = { kind, shape, body: bodyFor(kind, shape, rule, fixed), root: new THREE.Group(), where, turn: 0, a: 0, s: 0.01, x: 0, y: 0, was: 0, sunk: false }; it.body.item = it; const b = body.clone(); it.root.add(b); if (b.children.length) { it.eyes = b.children; it.look = 'open'; it.blink = clock + 1 + Math.random() * 5; } scene.add(it.root); items.push(it); return it; }
 
 // jam on an object: it holds on to the first thing that touches it there
 function smear(it) {
@@ -128,8 +131,10 @@ const plan = () => run ? (run.type === 'daily' ? DAILY : DARES)[run.i] : { rule:
 let dealt = '', novel = null;      // the order of the last time, so that it is never the same twice running, and the thing that is new in this level
 function begin(next, hold = 0, n = null) {
   bank(); if (next === undefined) { next = run; n = replay; } run = next; replay = n; const r = saved.rooms[room]; r.owed = 0; level = replay ?? r.n; const P = plan(); rule = P.rule; again = run ? run.type === 'daily' ? saved.daily === today() : !!saved.dares[run.i] : r.best[level] > 0; stage = 'play'; const old = clearBoard(); lay(); drops = 0; idle = 0; const all = [...P.kinds]; const latest = level && !run ? all.at(-1) : null;
-  const fixed = taped(), loose = all.filter(k => !fixed.some(f => f[0] === k)), shapeOf = k => model(k).shape; let kinds = deal(loose, shapeOf, latest); for (let i = 0; i < 8 && kinds.join() === dealt; i++) kinds = deal(loose, shapeOf, latest); dealt = kinds.join(); slid = shed = false; novel = replay === null && !again ? latest : null; setBench(P.width, heft(all, k => model(k).shape)); fixed.forEach(tapeOn);
-  for (const k of kinds) { const it = addItem(k, 'wait'); smear(it); mayCut(it); } dress(); S.unit = goal(); queue(); arrive(old, hold); look(); opens = clock + hold + (hold && 0.3); if (!hold) sound.play('start'); poki.play(); poki.level(code(), again, 'start'); $('say').textContent = `${run ? t(run.type === 'daily' ? 'daily' : 'dares') : t(THEMES[room].id) + ', ' + t('level', { n: level + 1, all: PER })}. ${t('drag')} ${t('turn')}`;
+  const fixed = taped(), loose = all.filter(k => !fixed.some(f => f[0] === k)), shapeOf = k => model(k).shape; let kinds = deal(loose, shapeOf, latest, Math.random, false, run ? null : leadIn(room, level)); for (let i = 0; i < 8 && kinds.join() === dealt; i++) kinds = deal(loose, shapeOf, latest, Math.random, false, run ? null : leadIn(room, level)); dealt = kinds.join(); slid = shed = freed = false; novel = replay === null && !again ? latest : null; setBench(P.width, heft(all, k => model(k).shape)); fixed.forEach(tapeOn);
+  // what arrives turned: the elephant of level 2, or now and then something else; never the new one, nor what has jam on it or can be cut
+  const set = LEAN[THEMES[room].id]?.[level], turned = run ? [] : set ? [set] : leaning(kinds.filter(k => k !== latest && !jamIn(room, level).some(j => j[0] === k) && !cutIn(room, level).includes(k)), level);
+  for (const k of kinds) { const it = addItem(k, 'wait'); smear(it); mayCut(it); const lean = turned.find(l => l[0] === k); if (lean) it.turn = it.start = lean[1]; } dress(); S.unit = goal(); queue(); arrive(old, hold); look(); opens = clock + hold + (hold && 0.3); if (!hold) sound.play('start'); poki.play(); poki.level(code(), again, 'start'); $('say').textContent = `${run ? t(run.type === 'daily' ? 'daily' : 'dares') : t(THEMES[room].id) + ', ' + t('level', { n: level + 1, all: PER })}. ${t('drag')} ${t('turn')}`;
 }
 
 // ---------- sizes and places ----------
@@ -175,6 +180,7 @@ function sink(dt) {
   if (press) return; if (dip.t === 1) { if (world.pace < 0.4) follow(); if (dip.t === 1) return; } dip.t = calm ? 1 : Math.min(1, dip.t + dt / dip.long); shift(dip.from + (dip.to - dip.from) * smooth(dip.t));
 }
 function shift(at) {
+  for (const b of bits) b.y += at - dip.at;      // dust stays with the table
   dip.at = at; S.benchY = dip.bench + at; if (lens.t === 1) lens.b = S.benchY; dirty = true;
 }
 let painted = '';
@@ -223,7 +229,7 @@ function showLevels() {
 }
 function dress() {
   number();      // everything that depends on the size of the screen, the room or the level
-  const at = stage === 'home', key = [S.W, S.H].join(); paper(); if (key !== painted) { painted = key; counter.size(S.px); } const B = document.body.classList; B.toggle('home', at); B.toggle('play', !at);
+  const at = stage === 'home', key = [S.W, S.H].join(); paper(); if (key !== painted) { painted = key; counter.size(S.px); } const B = document.body.classList; B.toggle('home', at); B.toggle('play', !at); B.toggle('first', !at && !run && room === 0 && level === 0);      // the very first level is only about moving and dropping: no turn button yet
   const side = (id, name, say) => { const b = $(id); b.replaceChildren(art(card(30, 30, { seed: name.length, r: 6, rough: 0.3, soft: true })), art(icon(name))); b.setAttribute('aria-label', t(say)); }; side('house', 'home', 'home'); side('redo', 'redo', 'restart'); side('gear', 'cog', 'settings'); side('snap', 'camera', 'snap'); albumButton();
   if (at) menu(); else tools(); queue(); dirty = true;
 }
@@ -251,7 +257,7 @@ let press = null, turning = 0, clicked = 0;
 // turning is free: any angle, as smoothly as it is asked for
 // Held, it starts slowly enough for a small correction and gets faster within a second
 const NUDGE = Math.PI / 12, EIGHTH = Math.PI / 4, SLOW = 1.5, FAST = 2.8, RAMP = 1.2, HOLD = 0.35; let spun = 0, ticked = 0;
-function turn(it, by) { it.turn += by; if (level === 1) learned = true; idle = 0; dirty = true; world.wake(); clicked += Math.abs(by); if (clicked > NUDGE * 0.99 && Math.abs(clock - ticked) > 0.09) { clicked = 0; ticked = clock; sound.play('turn'); } }
+function turn(it, by) { it.turn += by; idle = 0; dirty = true; world.wake(); clicked += Math.abs(by); if (clicked > NUDGE * 0.99 && Math.abs(clock - ticked) > 0.09) { clicked = 0; ticked = clock; sound.play('turn'); } }
 const counter = ring($('chalk'), calm);
 // The ring comes up over the pile: as near above its top as there is room, clear of the pile and of the buttons. Where nothing is free, in the place that covers least
 const DISC = 21, UNDER = 24, HALF = 48; let mount = [0, 0];
@@ -324,7 +330,7 @@ function hangUp(it) { Object.assign(it, { where: 'hang', hx: 0, go: false, falls
 function serve(dt) {
   const next = waiting()[0]; if (hang || !next || clock < opens + 0.5) return; quietFor = world.pace < 0.5 ? quietFor + dt : 0; if (quietFor > 0.2) { quietFor = 0; hangUp(next); }
 }
-function letGo() { if (!ready()) return; hang.go = true; if (slid) shed = true; if (level === 1 && learned) freed = true; twirl = 0; idle = 0; $('tip').hidden = true; queue(); }
+function letGo() { if (!ready()) return; hang.go = true; if (slid) shed = true; if (hang.start && !tilted(hang)) freed = true; twirl = 0; idle = 0; $('tip').hidden = true; queue(); }
 function hanging(it, dt) {
   const k = 1 - Math.exp(-dt * 14), quickly = 1 - Math.exp(-dt * 30); it.root.visible = true; it.up = Math.max(0, (it.up ?? 4.1) * (1 - k));
   if (it.falls) return fall(it, dt);
@@ -339,7 +345,16 @@ function fall(it, dt) {
   it.y = y; if (y < -2) land(it, it.speed);      // beside the table
 }
 function land(it, push) {
-  const b = it.body; b.stop().place(it.x, it.y, it.a); b.vy = -push; world.add(b); Object.assign(it, { where: 'bench', sunk: false, was: Math.min(5, it.speed), turn: b.a, go: false, falls: false }); hang = null; quietFor = 0; sound.play('put', items.filter(i => i.where === 'bench').length); queue(); idle = 0; dirty = true;
+  const b = it.body; b.stop().place(it.x, it.y, it.a); b.vy = -push; world.add(b); Object.assign(it, { where: 'bench', sunk: false, was: Math.min(5, it.speed), turn: b.a, go: false, falls: false }); hang = null; quietFor = 0; if (push < 1) impact(it); sound.play('put', items.filter(i => i.where === 'bench').length); queue(); idle = 0; dirty = true;
+}
+// what a landing looks like: the table and the pile give way a little and come back, and dust flies out at both sides. More for a big toy, less on the moon.
+// Only the picture moves, never the pile itself, so it cannot make anything fall
+const SHOCK = 0.42; let shock = { at: -9, by: 0 };
+const jolt = () => { const t = clock - shock.at; return t < 0 || t > SHOCK ? 0 : shock.by * Math.sin(t * 24) * Math.exp(-t * 9); };
+function impact(it) {
+  if (calm) return; const k = clamp(0.5 + it.shape.area / 6, 0.6, 1.1) * (rule === 'light' ? 0.65 : 1); shock = { at: clock, by: 4.2 * k };
+  const b = it.body.box, y = toAy(b.y0), mid = toAx(it.body.x), w = (b.x1 - b.x0) * S.unit / 2;
+  for (let i = 0; i < 12; i++) { const s = i % 2 ? 1 : -1; bits.push({ x: mid + s * w * (0.45 + Math.random() * 0.45), y: y - 1 - Math.random() * 2, u: s * (22 + Math.random() * 40) * k, v: (-4 - Math.random() * 18) * k, t: 0, end: 0.42 + Math.random() * 0.14, k: i % 3 ? '#fffaf0' : '#d9b48f', big: 0.8 * k }); }
 }
 // the way down: round chalk dots in the colour of the wall's own chalk, faint at the toy and clear at the end, and a small spot lying where it will touch
 function guide() {
@@ -505,13 +520,16 @@ const free = () => stage === 'play' || stage === 'won' && replay !== null;      
 $('house').onclick = () => { sound.wake(); if (free()) { sound.press(); home(); } }; $('gear').onclick = () => { sound.wake(); if (stage === 'home') { sound.press(); showSettings(); } }; $('redo').onclick = () => { sound.wake(); if (free()) { sound.press(); begin(); } };
 
 // ---------- what the first levels say, and the hand that shows it ----------
-let slid = false, shed = false, learned = false, freed = false, sliced = false;      // the hints for moving, turning, dropping and slicing go for good when it has been done once
+let slid = false, shed = false, freed = false, sliced = false;      // the hints for moving, turning, dropping and slicing go for good when it has been done once
+const tilted = it => Math.abs(Math.atan2(Math.sin(it.turn), Math.cos(it.turn))) > 0.3;
 function saying() {
   const id = THEMES[room].id, learn = !run && replay === null, first = T => learn && level === +Object.keys(T[id] ?? {})[0];
   if (!run && room === 0 && level === 0) return !slid ? 'drag' : press && !shed ? 'release' : null;      // the very first level always says how to move and, while the first thing is being moved, how to drop it; also when it is played again
-  if (learn && room === 0 && (TEST || !saved.rooms[0].done) && level === 1) return !learned || !freed && (twirl || hang.owed) ? 'turn' : freed ? null : 'letgo'; if (ready()?.cut && !sliced && first(CUT)) return 'slice';
+  if (!run && room === 0 && level === 1) return freed || !hang?.start ? null : twirl || hang.owed || tilted(hang) ? 'turn' : 'letgo';      // level 2: as long as the first thing leans, how to turn it, and then how to drop it
+  if (ready()?.cut && !sliced && first(CUT)) return 'slice';
+  if (first(JAM) && ready()?.jam) return 'jam';      // only while the thing with the jam hangs there
   if (drops || items.some(i => i.where === 'bench' && !i.taped)) return null;      // the others only before the first drop
-  return room === 0 && first(TAPED) ? 'taped' : first(JAM) ? 'jam' : (run || level === 0) && (rule === 'tip' || rule === 'light') ? rule : null;
+  return (run || level === 0) && (rule === 'tip' || rule === 'light') ? rule : null;
 }
 function teach(dt) {
   idle += dt; const H = $('hand'), tip = $('tip'), it = ready(), L = stage === 'play' && $('panel').hidden && clock >= opens && it && (!press || level === 0) && it.pop > POP ? saying() : null; if (!L) { H.style.opacity = 0; tip.hidden = true; return; }
@@ -531,8 +549,19 @@ function puff(it, v) { const y = toAy(it.body.box.y0), x = toAx(it.body.x), w = 
 function marks(dt) {
   if (stage === 'home') { if (!fxClean) fx.clearRect(0, 0, S.W, S.H); fxClean = true; bits = []; return; }
   if (!bits.length && fxClean && stage !== 'play') return; if (bits.length || !fxClean) fx.clearRect(0, 0, S.W, S.H); fxClean = true;
-  for (const b of bits) { b.t += dt; b.x += b.u * dt; b.y += b.v * dt; fx.fillStyle = b.k; fx.globalAlpha = 0.8 * (1 - b.t / b.end); fx.beginPath(); fx.arc(b.x, b.y, 1.2 + b.t * 7, 0, 7); fx.fill(); fx.globalAlpha = 1; fxClean = false; } bits = bits.filter(b => b.t < b.end); if (ready() && stage === 'play') guide();
+  for (const b of bits) { b.t += dt; b.x += b.u * dt; b.y += b.v * dt; fx.fillStyle = b.k; fx.globalAlpha = 0.8 * Math.max(0, 1 - b.t / b.end);      // never below 0: the browser ignores that and would draw it solid
+     fx.beginPath(); fx.arc(b.x, b.y, 1.2 + (b.big ?? 0) + b.t * 7, 0, 7); fx.fill(); fx.globalAlpha = 1; fxClean = false; } bits = bits.filter(b => b.t < b.end); if (ready() && stage === 'play') guide();
   if (stage === 'play' && !world.asleep && !calm) for (const it of items) if (it.where === 'bench' && it.body.y > 0) { it.shake = (it.shake ?? 0) * 0.93 + Math.abs(it.body.w) * 0.07; if (it.shake < 0.22 || it.landed === undefined) continue; const x = toAx(it.body.box.x1) + 5, y = toAy(it.body.box.y1) + 2; fx.strokeStyle = '#8a6a72'; fx.lineWidth = 1.5; fxClean = false; const f = Math.floor(clock * 8) % 2 * 0.8; fx.beginPath(); for (const a of [-1.35, -0.7, -0.05]) { fx.moveTo(x + Math.cos(a) * (1 + f), y + Math.sin(a) * (1 + f)); fx.lineTo(x + Math.cos(a) * (5 + f), y + Math.sin(a) * (5 + f)); } fx.stroke(); }
+}
+
+// ---------- feelings: eyes blink now and then, are wide with fear while the pile under them wobbles or they fall, and laugh when it stands (art/faces.js) ----------
+const BLINK = 0.14, SCARED = 0.45;
+function feel(it) {
+  if (!it.eyes) return; const up = it.where === 'bench', play = stage === 'play';
+  if (play && !calm && (it.falls || up && (it.sunk || it.landed !== undefined && !world.asleep && (it.shake ?? 0) > 0.3))) it.fear = clock + SCARED;
+  if (clock > it.blink + BLINK) it.blink = clock + 2.2 + Math.random() * 4.5;
+  const to = stage === 'won' && up ? 'glad' : it.fear > clock ? 'afraid' : !calm && clock > it.blink ? 'shut' : 'open';
+  if (to !== it.look) { it.look = to; for (const e of it.eyes) e.visible = e.name === to; dirty = true; }
 }
 
 // ---------- every frame ----------
@@ -541,14 +570,14 @@ function frame(dt) {
   clock += dt; document.body.classList.toggle('opening', clock < opens && !!$('chapter')); for (const l of later.filter(l => l.at <= clock)) { later = later.filter(q => q !== l); l.f(); }
   // the music climbs with the ring, and breaks off when the ring does
   { const on = stage === 'play' && count > 0.35; if (on && !climb) climb = sound.climb(3); if (!on && climb) { if (stage !== 'won') climb.stop(); climb = null; } }
-  travel(dt); counter.frame(dt, stage === 'play' && count > 0.35, clamp((count - 0.35) / 3, 0, 1), crown); gauge(); const quiet = !$('panel').hidden; let moving = dirty; dirty = false;
+  travel(dt); counter.frame(dt, stage === 'play' && count > 0.35, clamp((count - 0.35) / 3, 0, 1), crown); gauge(); for (const it of items) if (it.where !== 'wait') feel(it); const quiet = !$('panel').hidden; let moving = dirty; dirty = false;
   if (stage === 'play' && !quiet) {
     if (clock - touched < AWAY) spent += dt;
     spin(dt); serve(dt);
     rest = Math.min(rest + dt, 0.05); while (rest >= 1 / 60) {
-      rest -= 1 / 60; if (!world.asleep) { moving = true; world.step(); splat(); for (const it of items) if (it.where === 'bench') { const v = Math.hypot(it.body.vx, it.body.vy), hit = it.was - v; if (hit > 1.6 && !it.sunk) { const k = clamp(hit / 9, 0.08, 1); sound.thud(k, it.shape.area); puff(it, k + 0.4); it.landed = clock; } it.was = v; } }
+      rest -= 1 / 60; if (!world.asleep) { moving = true; world.step(); splat(); for (const it of items) if (it.where === 'bench') { const v = Math.hypot(it.body.vx, it.body.vy), hit = it.was - v; if (hit > 1.6 && !it.sunk) { const k = clamp(hit / 9, 0.08, 1); sound.thud(k, it.shape.area); if (clock - shock.at > 0.25) puff(it, k + 0.4); it.landed = clock; } it.was = v; } }
     }
-    for (const it of items) if (it.where === 'bench') { if (!it.sunk && it.body.y < -1.1 - it.shape.r * 0.3) { it.sunk = true; drops++; sound.play('fall'); } if (it.body.box.y1 < -(S.H - dip.bench) / S.unit - 0.2) { world.remove(it.body); it.where = 'wait'; it.sunk = false; it.body.stop(); it.turn = it.owed = 0; queue(); sound.play('back'); } }
+    for (const it of items) if (it.where === 'bench') { if (!it.sunk && it.body.y < -1.1 - it.shape.r * 0.3) { it.sunk = true; drops++; sound.play('fall'); } if (it.body.box.y1 < -(S.H - dip.bench) / S.unit - 0.2) { world.remove(it.body); it.where = 'wait'; it.sunk = false; it.body.stop(); it.turn = it.start ?? 0; it.owed = 0; queue(); sound.play('back'); } }
     sink(dt); judge(dt);
   }
   if (wood) wood.top.rotation.y = bench.a; if (stage === 'home' && !calm) moving = true;
@@ -561,11 +590,12 @@ function frame(dt) {
     if (late) { const b = it.body; it.x += (b.x - it.x) * ease; it.y += (b.y - it.y) * ease; it.a += (b.a - it.a) * ease; it.s += (1 - it.s) * ease; it.up = (it.up ?? 0) * (1 - ease); moving = it.root.visible = true; continue; }
     const b = it.body; it.x = b.x; it.y = b.y; it.a = b.a; if (it.taped && wood) it.y -= wood.position.z; if (it.s !== 1) it.s = 1; it.root.visible = true; it.up = 0; it.sway = it === top ? Math.sin(clock * 3) * 0.03 : 0; if (it.jam) { const k = calm ? 0 : Math.max(0, 1 - (clock - (it.splat ?? -9)) / 0.45), e = Math.sin(k * 9) * k; it.jam.scale.set(1 + e * 0.16, 1, 1 - e * 0.3); if (k) moving = true; }
   }
+  if (clock - shock.at < SHOCK + 0.05) moving = true;
   beside(); label(); teach(dt); marks(dt); flutter(dt); if (!moving) return;
   show(); tune(dt);
 }
 function show() {
-  const u = lens.u, b = lens.b; V.view(S.W / 2 / u, S.W / 2 / u, b / u, (S.H - b) / u);
+  const u = lens.u, b = lens.b + jolt(); V.view(S.W / 2 / u, S.W / 2 / u, b / u, (S.H - b) / u);
   for (const it of items) if (it.root.visible) pose(it.root, it.x, it.y, it.a + (it.sway || 0), it.s, it.up ?? 4.1);
   V.render();
 }
@@ -604,6 +634,6 @@ load();
 // for tests: only on this computer
 if (LOCAL) window.__balance = { S, sound, step: s => { for (let i = 0; i < s * 60; i++) frame(1 / 60); }, go: (k, n, picks) => { room = saved.at = k; saved.rooms[k].n = n; saved.rooms[k].picks = picks ?? THEMES[k].more.slice(0, n); begin(null); }, extra: (type, i) => begin({ type, i }), get bench() { return bench; }, get world() { return world; }, get items() { return items; }, get state() { return { stage, room, level, drops, count, panel: shownPanel, saved }; }, home, win, V };
 if (TEST) {
-  const label = el('b'), go = d => { const r = saved.rooms[room], n = (r.n + d + PER) % PER; r.picks = [...r.picks, ...THEMES[room].more.filter(k => !r.picks.includes(k))].slice(0, n); r.n = n; slid = learned = freed = false; save(); if (stage === 'home') menu(); else if (stage === 'play' || stage === 'won') begin(null); }, step = (d, sign, say) => { const b = el('button', '', sign); b.setAttribute('aria-label', say); b.onclick = () => { sound.wake(); go(d); }; return b; };
+  const label = el('b'), go = d => { const r = saved.rooms[room], n = (r.n + d + PER) % PER; r.picks = [...r.picks, ...THEMES[room].more.filter(k => !r.picks.includes(k))].slice(0, n); r.n = n; save(); if (stage === 'home') menu(); else if (stage === 'play' || stage === 'won') begin(null); }, step = (d, sign, say) => { const b = el('button', '', sign); b.setAttribute('aria-label', say); b.onclick = () => { sound.wake(); go(d); }; return b; };
   document.body.append(el('div', 'test', step(-1, '\u2039', 'Level before'), label, step(1, '\u203a', 'Level after'))); setInterval(() => { const text = `${t(THEMES[room].id)} ${saved.rooms[room].n + 1}/${PER}`; if (label.textContent !== text) label.textContent = text; }, 100);
 }

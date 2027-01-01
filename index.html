@@ -10,7 +10,7 @@
 <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/LilitaOne-latin.woff2">
 <link rel="modulepreload" href="lib/three.min.js" onload="fetched()">
 <link rel="modulepreload" href="src/art/shapes.js" onload="fetched()">
-<link rel="modulepreload" href="src/art/footprints.js" onload="fetched()">
+<link rel="modulepreload" href="src/art/footprints.js" onload="fetched()"><link rel="modulepreload" href="src/art/faces.js" onload="fetched()">
 <link rel="modulepreload" href="src/art/objects.js" onload="fetched()">
 <link rel="modulepreload" href="src/art/index.js" onload="fetched()">
 <link rel="modulepreload" href="src/main.js" onload="fetched()">
@@ -65,6 +65,7 @@ button > *, .plate > * { grid-area: 1 / 1; } button:active { translate: 0 var(--
 #gear, #album, #play, #cards, .extra, #house, #redo, #snap, #turner { transition: translate .42s cubic-bezier(.2, 1.15, .4, 1) var(--late, .12s), visibility 0s; } #redo { --late: .18s; }
 .play #title { visibility: hidden; } .play #gear, .play #album, .play #play, .play #cards, .play .extra, .home #redo, .home #house, .home #snap { visibility: hidden; transition: translate .26s cubic-bezier(.6, 0, .9, .5), visibility 0s .26s; }
 .play #gear, .play #album { translate: 0 calc(var(--px) * -52); } .home #redo, .home #house, .home #snap { translate: calc(var(--px) * -56) 0; } .home.upright #redo, .home.upright #house, .home.upright #snap, .home.upright #turner { translate: 0 calc(var(--px) * 60); } .play #cards { translate: -50% calc(var(--px) * 150); } .play #play { translate: -50% calc(var(--px) * 210); animation: none; } .play #daily { translate: calc(var(--px) * -110) 0; } .play #dares { translate: calc(var(--px) * 130) 0; }
+.play.first #turner { translate: 0 calc(var(--px) * 90); visibility: hidden; }      /* level 1 teaches moving and dropping; turning comes with level 2 */
 #title { position: fixed; left: 50%; translate: -50% 0; margin: 0; pointer-events: none; clip-path: inset(-9% -4%); transition: clip-path .75s .2s ease-in-out, visibility 0s; } .play #title { opacity: 0; clip-path: inset(-9% 104% -9% -4%); transition: opacity .22s, clip-path 0s .26s, visibility 0s .26s; }      /* chalk stays on the wall: it fades, and is written again from left to right */
 .old { opacity: 0; animation: fade .6s ease-in-out; } @keyframes fade { from { opacity: 1; } }
 #number { position: fixed; left: max(calc(var(--px) * 9), env(safe-area-inset-left)); top: calc(var(--t) + var(--px) * 9); rotate: -2.5deg; opacity: .72; pointer-events: none; transition: opacity .3s; } .home #number { opacity: 0; } #number canvas { animation: write .7s .45s ease-in-out backwards; } @keyframes write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
