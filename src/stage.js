@@ -1,7 +1,7 @@
-// The stage: light, the wooden table, the tray, and the one camera. The camera hangs above the middle of the picture but looks straight ahead, like
+// The stage: light, the wooden table, and the one camera. The camera hangs above the middle of the picture but looks straight ahead, like
 // a lens that is shifted: the plane the objects stand in keeps its exact shape, so that the hand and the physics need no
 // correction, and yet the top of the table can be seen.
-import { THREE, Paint, clay, red, dents, round, rect, disc, stroke } from './art/shapes.js';
+import { THREE, Paint, clay, dents, round, rect, disc, stroke } from './art/shapes.js';
 
 let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 function grain(down) {
@@ -18,13 +18,6 @@ export function table(w, tips, tall) {
   if (tips) { g.top.add(slab(w, 2.6, 0.36, 0.18, top)); const p = new Paint({ b: 0.12, h: 1.1 }); p.base(round([[-0.3, 0.2], [0.3, 0.2], [0.75, tall], [-0.75, tall]], 0.2), 0xe8564a); p.on(disc(0.2, 0, 0.75, 24), 0xffc93a); g.add(...p.build()); }
   else { g.top.add(slab(w, 3.4, 0.42, 0.21, top)); g.add(slab(w - 0.5, 2.9, tall, tall / 2 + 0.4, side)); }
   g.add(g.top); return g;
-}
-// the tray: a long sheet of paper, taped down, with its own shadow on the wall and the table
-// Its own colours are kept as they are, however the light falls; a second sheet over it catches the shadows
-export function tray(w, h, edge, picture) {
-  const t = new THREE.CanvasTexture(picture), flat = (w, h, m) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.geometry.rotateX(-Math.PI / 2); return p; }; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  const g = new THREE.Group(), dim = flat(w, h, shade); dim.position.y = 0.02; dim.receiveShadow = true; g.add(flat(w + edge * 2, h + edge * 2, new THREE.MeshBasicMaterial({ map: t, transparent: true })), dim); g.children.forEach((m, i) => { m.renderOrder = 3 + i; });      // after the strips of tape on the table, or its clear margin would hide them
-  g.discard = () => { for (const m of g.children) m.geometry.dispose(); t.dispose(); g.children[0].material.dispose(); }; return g;
 }
 // strips of tape that hold a thing to the table: over its foot and down across the edge. `at`: [x, y, angle] each, y up from the table top. They lie in front of the thing, `near` to the eye
 let sticky = null;
@@ -44,10 +37,6 @@ export function jam(r, edge = () => 0, over = false) {
   const O = over ? [...drops.map(([x, z]) => at(x, -z - 0.04)).reverse(), ...flat.map(([x, z]) => at(x, Math.min(0.06, -z - 0.05))).reverse()] : [...flat.map(q => at(...q)), ...drops.map(q => at(...q))];
   p.base(round(O, 0.055), 0xd9264e, { y: 0.42 }); const z = over ? -0.02 : -0.055; for (const [x, l] of [[-0.72, 0.3], [0.45, 0.2]]) p.on(stroke([at(x * r, z), at(x * r + l * Math.min(1, r / 0.6), z)], 0.045), 0xffb3c4); return p.build()[0];
 }
-const shade = new THREE.ShadowMaterial({ color: 0x8a6048, opacity: 0.2 });
-// red: what the held thing overlaps
-const wrong = new Map();
-export function tint(root, how) { root.traverse(o => { if (!o.isMesh || o.material === sticky?.[1]) return; const own = o.userData.own ??= o.material; if (how && own !== clay && !wrong.has(own)) { const m = own.clone(); m.color.set(0xff6a58); m.emissive.set(0xa01408); m.emissiveIntensity = 0.55; wrong.set(own, m); } o.material = !how ? own : own === clay ? red : wrong.get(own); }); }
 
 // ---------- light and camera ----------
 export function lighting(R, scene) {
@@ -84,11 +73,9 @@ export function stage(canvas) {
     },
     // has every program that will be needed built by the graphics card in the background, while the loading screen keeps moving
     async ready(body) {
-      const cv = document.createElement('canvas'); cv.width = cv.height = 4; const g = new THREE.Group(), hot = body.clone(), paper = tray(1, 1, 0.1, cv); hot.material = red; g.add(body.clone(), hot, table(2, false, 1), paper, strips([[0, 0, 0]], 1)); scene.add(g);
-      const alone = booth(S, body.clone()), done = Promise.all([R.compileAsync(scene, cam), R.compileAsync(alone, cam)]).catch(() => {}); await Promise.race([done, new Promise(ok => setTimeout(ok, 4000))]); scene.remove(g); paper.discard();
+      const g = new THREE.Group(); g.add(body.clone(), table(2, false, 1), strips([[0, 0, 0]], 1)); scene.add(g);
+      const alone = booth(S, body.clone()), done = Promise.all([R.compileAsync(scene, cam), R.compileAsync(alone, cam)]).catch(() => {}); await Promise.race([done, new Promise(ok => setTimeout(ok, 4000))]); scene.remove(g);
     },
-    // gets the red clay ready, so that the first overlap does not stutter
-    warm(mesh) { const o = mesh.clone(); o.material = red; scene.add(o); R.render(scene, cam); scene.remove(o); },
     size(w, h) { size = [w, h]; R.setPixelRatio(Math.min(devicePixelRatio || 1, (phone() ? [3, 2.4, 2, 1.6] : [2, 1.5, 1, 0.8])[level])); R.setSize(w, h, false); },
     get level() { return level; },
     // 0 is the finest. A computer that cannot keep up is given fewer pixels, a coarser shadow and no dents

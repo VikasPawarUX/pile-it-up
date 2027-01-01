@@ -27,7 +27,8 @@ const thump = (h, t, vol, f = 130) => sine(h, t, f, vol, 0.22, { to: 52, soft: 0
 const chord = (h, t, vol, len) => [-24, -12, -5, 0, 4].forEach((d, i) => wood(h, t + i * 0.012, KEY + d, vol, len, i * 0.2 - 0.4));
 
 // ---------- in a level ----------
-export const pick = (h, t) => { sine(h, t, 330, 0.26, 0.09, { to: 760, soft: 0.003 }); wood(h, t + 0.02, KEY - 5, 0.1, 0.25); };
+// a toy pops up: a soft bubble, with a note that climbs as the pile grows
+export const pop = (h, t, n) => { const d = 2 ** (step(n) / 24); sine(h, t, 210 * d, 0.42, 0.085, { to: 920 * d, soft: 0.002 }); air(h, t + 0.045, 0.2, 0.014, 'bandpass', 2300, { q: 1.2, soft: 0.001 }); wood(h, t + 0.05, KEY + step(n), 0.15, 0.3); bell(h, t + 0.06, KEY + 12 + step(n), 0.03, 0.5); };
 // it is let go: every object that is up gives a higher note, so a growing pile plays a rising tune
 export const put = (h, t, n) => { wood(h, t, KEY - 12 + step(n), 0.3, 0.7); bell(h, t + 0.03, KEY + step(n), 0.05, 0.6); };
 export const back = (h, t) => { air(h, t, 0.16, 0.1, 'bandpass', 2600, { to: 1500 }); wood(h, t, KEY - 1, 0.13, 0.25); wood(h, t + 0.07, KEY - 5, 0.13, 0.3); };
@@ -48,9 +49,6 @@ export function climb(room, t, sec) {
   return now => { for (const g of [all, echo]) { g.gain.setValueAtTime(1, now); g.gain.linearRampToValueAtTime(0, now + 0.14); } setTimeout(() => all.disconnect(), 400); };
 }
 
-// the pile has reached the chalk line; and a star is stamped on, each a step higher than the one before
-export const line = (h, t) => { [0, 4, 7].forEach((d, i) => bell(h, t + i * 0.06, KEY + d, 0.1, 0.9, i * 0.3 - 0.3)); wood(h, t, KEY - 12, 0.16, 0.4); };
-export const star = (h, t, n) => { const d = [0, 4, 7][n]; thump(h, t, 0.2, 170); wood(h, t, KEY + d, 0.24, 0.6); wood(h, t, KEY + d - 12, 0.16, 0.5); bell(h, t + 0.02, KEY + d + 12, 0.07 + n * 0.02, 0.9); };
 
 // ---------- buttons and papers ----------
 export const press = (h, t) => { air(h, t, 0.3, 0.022, 'bandpass', 1500, { q: 1.4, soft: 0.001 }); wood(h, t + 0.005, KEY - 5, 0.17, 0.2); wood(h, t + 0.06, KEY, 0.13, 0.25); };

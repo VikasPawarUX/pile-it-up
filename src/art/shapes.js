@@ -109,17 +109,13 @@ const knead = s => {
     ` + s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
     if (dents > .5) normal = normalize(normal + .14 * vec3(ns(at * 3.4) - .5, ns(at * 3.4 + 9.) - .5, 0.));`).replace('#include <color_fragment>', `#include <color_fragment>
     { vec3 c = diffuseColor.rgb; float l = dot(c, vec3(.3, .59, .11)); diffuseColor.rgb = pow(clamp(mix(vec3(l), c, 1.2), 0., 1.), vec3(1.14)); }      // richer, as clay is
-    #ifdef RED
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .035, .03), .78);
-    #endif`);
+    `);
 };
 clay.onBeforeCompile = knead;
 // The shadow is that of a thing just as flat: it starts where the thing is seen to stand. Cast from its full thickness it came out in front of the feet, and everything seemed to hover
 const flat = new THREE.MeshDepthMaterial(); flat.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
   { vec4 w = modelMatrix * vec4(transformed, 1.); w.y = modelMatrix[3].y + (w.y - modelMatrix[3].y) * .12; gl_Position = projectionMatrix * viewMatrix * w; }`); };
 class Lump extends THREE.Mesh { constructor(g, m) { super(g, m); this.customDepthMaterial = flat; } }      // a class, so that copies have it too
-// in the way of what the player holds
-export const red = clay.clone(); red.onBeforeCompile = knead; red.defines = { ...clay.defines, RED: 1 };
 const A = new THREE.Color(), B = new THREE.Color(), SRGB = THREE.SRGBColorSpace;
 export const mix = (a, b, t) => { A.set(a); B.set(b); const p = A.getRGB({}, SRGB), q = B.getRGB({}, SRGB); return A.setRGB(p.r + (q.r - p.r) * t, p.g + (q.g - p.g) * t, p.b + (q.b - p.b) * t, SRGB).getHex(); };
 

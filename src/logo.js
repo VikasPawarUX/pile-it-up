@@ -34,16 +34,6 @@ export function scrawl(text, size, ink, k, most) {
   return cv;
 }
 
-// a dashed line across the wall with a star at its left end, in chalk. `full`: the star is filled and the line is drawn through
-export function chalkline(w, ink, k, full = false) {
-  const H = 18, cv = document.createElement('canvas'), c = cv.getContext('2d'), y = H / 2; cv.width = Math.round(w * k); cv.height = Math.round(H * k); c.scale(k, k); c.lineCap = c.lineJoin = 'round'; c.strokeStyle = c.fillStyle = ink; let seed = 5; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, off = a => (rnd() - 0.5) * a;
-  const star = r => { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5 - 0.08, q = i % 2 ? r * 0.52 : r; c.lineTo(10 + Math.cos(a) * q + off(0.3), y + 0.4 + Math.sin(a) * q + off(0.3)); } c.closePath(); };
-  c.globalAlpha = 0.9; c.lineWidth = 1.7; star(6.4); if (full) c.fill(); c.stroke();
-  for (let x = 22; x < w - 4; x += 11) { c.lineWidth = 1.9 + off(0.4); c.beginPath(); c.moveTo(x, y + off(0.7)); c.lineTo(Math.min(w - 3, x + (full ? 11 : 6.5)), y + off(0.7)); c.stroke(); }
-  c.globalCompositeOperation = 'destination-out'; for (let i = w * 5; i > 0; i--) { c.globalAlpha = 0.25 + rnd() * 0.6; const s = 0.14 + rnd() * rnd() * 0.42; c.fillRect(rnd() * w, rnd() * H, s * (1 + rnd()), s); }
-  cv.className = 'art'; cv.style.setProperty('--w', w); cv.style.setProperty('--h', H); return cv;
-}
-
 // an arrow up the wall, in chalk, in two pieces so that it can grow: the shaft, `h` long and with a foot if it stands on the table, and the head
 export function arrowUp(h, ink, k, foot) {
   const piece = (W, H, draw) => { const cv = document.createElement('canvas'), c = cv.getContext('2d'); cv.width = Math.round(W * k); cv.height = Math.round(H * k); c.scale(k, k); c.lineCap = c.lineJoin = 'round'; c.strokeStyle = ink; c.lineWidth = 1.5; c.globalAlpha = 0.95; let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, off = a => (rnd() - 0.5) * a; c.beginPath(); draw(c, off); c.stroke();
